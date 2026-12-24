@@ -34,9 +34,9 @@ logs/
 npm-debug.log*
 
 # Coverage, temporary reports, and test artifacts
-coverage/
-tmp/
-reports/
+/coverage/
+/tmp/
+/reports/
 *.report.json
 .repolens-tmp/
 
