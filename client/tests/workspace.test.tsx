@@ -607,8 +607,50 @@ describe('optional GitHub account control', () => {
     );
     guestControl.unmount();
 
-    // 2. Full App handles ?auth=success callback, scrubs URL query, displays account popover, and handles failed logout accurately.
+    // 2. Full App handles ?auth=success callback, scrubs URL query, opens saved account report, and restores guest history cleanly on logout.
     window.history.replaceState(null, '', '/?auth=success');
+    const accountDetail: ReportDetail = {
+      ...makeSampleDetail(true),
+      id: '6769a2f00000000000000777',
+      repository: {
+        ...makeSampleDetail(true).repository,
+        owner: 'acme',
+        name: 'account-repo',
+        fullName: 'acme/account-repo',
+        url: 'https://github.com/acme/account-repo',
+      },
+    };
+    const accountSummary: ReportSummary = {
+      id: accountDetail.id,
+      source: 'sample',
+      repositoryName: 'account-repo',
+      repositoryFullName: 'acme/account-repo',
+      commitSha: 'acctsha1',
+      analyzedAt: '2026-12-24T12:00:00.000Z',
+      fileCount: 7,
+      edgeCount: 7,
+      cycleCount: 1,
+      coverageComplete: true,
+      analyzedFiles: 7,
+      supportedSourceFiles: 7,
+      analysisDurationMs: 12,
+    };
+    const guestSummary: ReportSummary = {
+      id: '6769a2f00000000000000111',
+      source: 'sample',
+      repositoryName: 'sample-checkout',
+      repositoryFullName: 'repolens/sample-checkout',
+      commitSha: 'guestsha1',
+      analyzedAt: '2026-12-24T11:50:00.000Z',
+      fileCount: 7,
+      edgeCount: 7,
+      cycleCount: 1,
+      coverageComplete: true,
+      analyzedFiles: 7,
+      supportedSourceFiles: 7,
+      analysisDurationMs: 10,
+    };
+
     let currentAuth = authPayload({
       authenticated: true,
       status: 'authenticated',
@@ -655,9 +697,25 @@ describe('optional GitHub account control', () => {
         });
       }
       if (url.startsWith('/api/reports?')) {
+        const items = currentAuth.authenticated ? [accountSummary] : [guestSummary];
         return jsonResponse(200, {
           success: true,
-          data: { items: [], page: 1, limit: 12, total: 0, totalPages: 0 },
+          data: { items, page: 1, limit: 12, total: items.length, totalPages: 1 },
+          warnings: [],
+        });
+      }
+      if (url === `/api/reports/${accountDetail.id}`) {
+        return jsonResponse(200, { success: true, data: accountDetail, warnings: [] });
+      }
+      if (url.includes('/impact?')) {
+        return jsonResponse(200, {
+          success: true,
+          data: {
+            reportId: accountDetail.id,
+            source: 'sample',
+            saved: true,
+            impact: computeReverseImpact(accountDetail.analysis, 'pricing.ts'),
+          },
           warnings: [],
         });
       }
@@ -675,6 +733,14 @@ describe('optional GitHub account control', () => {
         screen.getByLabelText('GitHub repository URL').getAttribute('aria-invalid'),
         'false',
       );
+      assert.ok(screen.getByText('acme/account-repo'));
+    });
+
+    // Open saved account report cleanly while signed in.
+    fireEvent.click(screen.getByRole('button', { name: /acme\/account-repo/i }));
+    await waitFor(() => {
+      assert.ok(screen.getByText(/acme\/account-repo/i));
+      assert.ok(screen.getByLabelText('File explorer').textContent?.includes('pricing.ts'));
     });
 
     // Account trigger opens Paper Atlas menu displaying verified metadata.
@@ -691,13 +757,15 @@ describe('optional GitHub account control', () => {
       assert.match(screen.getByRole('alert').textContent ?? '', /Sign-out failed/);
     });
 
-    // Successful sign-out switches UI back to Guest mode.
+    // Successful sign-out clears active account report & details cleanly and restores isolated guest history.
     logoutStatus = 204;
     fireEvent.click(screen.getByRole('button', { name: /@tester/i }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Sign out/i }));
     await waitFor(() => {
       assert.equal((screen.getByRole('link', { name: 'Sign in with GitHub' })).getAttribute('href'), '/api/auth/github');
       assert.ok(screen.getByText(/Switched back to guest mode/i));
+      assert.equal(screen.queryByText(/acme\/account-repo/i), null);
+      assert.ok(screen.getByText('repolens/sample-checkout'));
     });
   });
 

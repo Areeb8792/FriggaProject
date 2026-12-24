@@ -60,16 +60,17 @@ Every dependency, circular dependency witness, and change-impact path in RepoLen
 
 ```text
 React UI (client/)
-   │  same-origin fetch + repolens_sid cookie + AbortController
+   │  same-origin fetch + repolens_sid (guest) / repolens_acct (GitHub) + AbortController
    ▼
 Express API (server/src/)
-   ├─ POST /api/reports ──► GitHub REST Client (api.github.com, pinned commit SHA)
+   ├─ /api/auth/*     ──► GitHub OAuth PKCE S256 -> users & oauthsessions collections (no stored tokens)
+   ├─ POST /api/reports ─► GitHub REST Client (api.github.com, pinned commit SHA)
    │                             │
    │                             ▼
    │                        Static Engine (analysis/: TS AST -> Resolver -> Tarjan SCC)
    │                             │
    │                             ▼
-   │                        MongoDB 7 (reports collection, SHA-256 sessionHash, 7d TTL)
+   │                        MongoDB 7 (reports collection, SHA-256 sessionHash: 7d guest / 30d account)
    └─ GET /api/reports/:id/impact?file=... ──► computeReverseImpact() (Reverse BFS)
 ```
 
@@ -123,6 +124,15 @@ The default installation works without GitHub credentials. Guests can run the de
 
 See [authentication design and endpoints](docs/API.md#github-sign-in). The repository screenshots depict the workspace in guest mode (including **Sign in with GitHub** in [impact-atlas.png](docs/screenshots/impact-atlas.png)).
 
+| Capability | Guest Mode | GitHub Account |
+|---|---|---|
+| 7-File Sample & Public GitHub Analysis | Yes | Yes |
+| Dependency Topology, Impact Atlas, Cycles & Diagnostics | Yes | Yes |
+| Report Persistence Scope | Browser cookie (`repolens_sid`) | Stable numeric `githubId` |
+| Report Retention TTL (Default) | `7` days | `30` days |
+| Cross-Browser History & Multi-Device Access | No (browser-only) | Yes |
+| Account Logout & Single-Browser Revocation | N/A | Yes (restores isolated guest history) |
+
 ## Installation & Execution
 
 ### Local Node.js Development & Production
@@ -164,9 +174,9 @@ docker compose up --build
 
 ```bash
 npm run typecheck                       # TypeScript checks (server, analysis, shared, React client, tests)
-REQUIRE_MONGO_TESTS=1 npm test          # Full suite including OAuth integration tests (requires reachable MongoDB)
+REQUIRE_MONGO_TESTS=1 npm test          # Full 78-test / 11-suite run including strict MongoDB & OAuth integration
 npm run test:client                     # Frontend utility & JSDOM React workspace component tests
-npm audit --omit=dev --audit-level=high # Production dependency vulnerability audit
+npm audit --omit=dev --audit-level=high # Production dependency vulnerability audit (0 vulnerabilities)
 ```
 
 CI runs on pushes and pull requests via [.github/workflows/ci.yml](.github/workflows/ci.yml) with a live `mongo:7` service container and strict `REQUIRE_MONGO_TESTS=1`.
@@ -175,7 +185,7 @@ CI runs on pushes and pull requests via [.github/workflows/ci.yml](.github/workf
 
 ## Security & Known Limitations
 
-- **Security design**: Analyzed repository code is never executed or installed; repository ingestion requests target only `https://api.github.com` with `redirect: 'manual'` and atomic response/byte-budget caps; private repositories are rejected; session cookies (`repolens_sid`) use `HttpOnly`/`SameSite=Lax`, SHA-256 server-side hashing, and same-origin CSRF guards; dual IP + session rate limiting prevents cookie-less limit bypasses; `mongoose@9.13.6` keeps `npm audit` at `0` vulnerabilities.
+- **Security design**: Analyzed repository code is never executed or installed; repository ingestion requests target only `https://api.github.com` with `redirect: 'manual'` and atomic response/byte-budget caps; private repositories are rejected; authentication uses Authorization Code + PKCE (`S256`) with single-use browser-bound grants, immutable `githubId` ownership, and zero stored OAuth access tokens; `repolens_sid` / `repolens_acct` cookies use `HttpOnly`/`SameSite=Lax`, SHA-256 server-side hashing, and same-origin CSRF guards; Helmet CSP locks images to `'self' data: https://avatars.githubusercontent.com`; dual IP + session rate limiting prevents cookie-less limit bypasses; `mongoose@9.13.6` keeps `npm audit` at `0` vulnerabilities.
 - **Known limitations**: Path-only module resolution does not read `tsconfig.json` `paths` or `package.json` `main`/`exports`/`imports`; dynamic `import(...)`, `require(...)`, `import = require(...)`, and `export =` are reported in diagnostics rather than statically resolved; anonymous GitHub analysis caps at `30` source files per snapshot (`60` GitHub requests/hr per IP without `GITHUB_TOKEN`) and clearly marks partial coverage.
 
 ---

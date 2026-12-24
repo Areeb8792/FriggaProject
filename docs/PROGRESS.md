@@ -51,6 +51,6 @@
 - **Production build**: `npm run build` — passed (`dist/server/` + `dist/client/`)
 - **Security audit**: `npm audit --omit=dev --audit-level=high` & `npm audit` — `0` vulnerabilities
 
-## Remaining Notes
-- **PR #1 (`feat/github-guest-access`)**: Ready for review and approval before merging into `main`.
-- **Additional Manual Browser Checks**: Multi-browser account persistence, manual `Sign out` + cross-tab sync, live `30`-day report creation while signed in, and live GitHub denial (`Cancel`) in a regular non-sandboxed browser remain optional candidate walkthroughs beyond the automated strict MongoDB suite and user's confirmed Firefox OAuth sign-in.
+## Integration Scope
+- **PR #1 (`feat/github-guest-access`)**: Ready for integration into `main` via standard merge commit with full strict MongoDB CI verification (`78/78` tests, `0` skipped, `0` npm audit vulnerabilities).
+- **Live vs. Automated Coverage Boundary**: Live `github.com` OAuth sign-in, `@Areeb8792` identity/dropdown, MongoDB user/session persistence, guest-vs-account isolation, and live `repolens-mongo` outage recovery were verified directly against `http://localhost:5173` and Podman MongoDB; `30`-day authenticated expiration timestamps, multi-browser rename survival, single-use grant expiry/replay, session revocation, cross-tab sync, and UI account restoration after logout are verified deterministically via the strict automated integration suite (`server/tests/auth.test.ts` and `client/tests/workspace.test.tsx`).

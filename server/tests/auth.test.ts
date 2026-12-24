@@ -383,6 +383,18 @@ describe('GitHub OAuth & Guest Access Integration', () => {
       });
       assert.equal(okLogoutA.status, 204);
 
+      // Verify Browser A session was revoked in MongoDB while Browser B session remains.
+      const remainingSessions = await OAuthSessionModel.find({ kind: 'session' }).lean();
+      assert.equal(remainingSessions.length, 1);
+      assert.equal(remainingSessions[0].login, 'alice-renamed');
+
+      // Browser A returns to original isolated guest history cleanly without seeing account reports.
+      const guestRestored = (await (
+        await fetch(`${baseUrl}/api/reports`, { headers: { Cookie: guestCookie } })
+      ).json()) as ApiSuccessResponse<ReportListResponseData>;
+      assert.equal(guestRestored.data.total, 1);
+      assert.equal(guestRestored.data.items[0].id, guestReport.data.id);
+
       const reportsAfterLogoutA = await fetch(`${baseUrl}/api/reports`, {
         headers: { Cookie: acctCookieA },
       });

@@ -4,7 +4,7 @@
 >
 > The installed CodeZero VS Code extension (`frigga.code0` v2.3.7) only runs inside VS Code's Extension Host and does not expose a standalone CLI or external MCP endpoint for outside tools. Every Code0 response below is recorded after running the prompt in CodeZero Chat inside VS Code and verifying its claims against the actual source and tests.
 >
-> **Setup / tooling note (candidate-reported):** Initially, CodeZero's Code Mode failed in VS Code because the configured binary at `/usr/local/bin/codex` did not have a sibling `codex-code-mode-host`. Pointing `code0.providerPaths.codex` in VS Code user settings to `/home/areeb/.local/bin/codex` and reloading the window fixed the integration so Code0 could inspect files directly and produce the grounded responses below.
+> **Setup / tooling note (candidate-reported):** Initially, CodeZero's Code Mode failed in VS Code because the configured binary at `/usr/local/bin/codex` did not have a sibling `codex-code-mode-host`. Pointing `code0.providerPaths.codex` in VS Code user settings to `~/.local/bin/codex` and reloading the window fixed the integration so Code0 could inspect files directly and produce the grounded responses below.
 
 ---
 
