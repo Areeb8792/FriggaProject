@@ -24,7 +24,8 @@ export function createReportController(reportService: ReturnType<typeof createRe
         { source: 'sample' } | { source: 'github'; repositoryUrl: string }
       >;
       const sessionHash = res.locals.sessionHash as string;
-      const result = await reportService.createReport(sessionHash, body);
+      const isAuthenticated = Boolean(res.locals.isAuthenticated);
+      const result = await reportService.createReport(sessionHash, body, { isAuthenticated });
       sendSuccess(res, result.saved ? 201 : 200, result.detail, result.warnings);
     } catch (error) {
       next(error);
@@ -96,7 +97,8 @@ export function createReportController(reportService: ReturnType<typeof createRe
         { id: string }
       >;
       const sessionHash = res.locals.sessionHash as string;
-      const result = await reportService.reanalyzeReport(sessionHash, params.id);
+      const isAuthenticated = Boolean(res.locals.isAuthenticated);
+      const result = await reportService.reanalyzeReport(sessionHash, params.id, { isAuthenticated });
       sendSuccess(res, result.saved ? 201 : 200, result.detail, result.warnings);
     } catch (error) {
       next(error);

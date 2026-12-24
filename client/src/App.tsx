@@ -1,4 +1,4 @@
-import { AlertTriangle, Loader2, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Loader2, X } from 'lucide-react';
 import { DiagnosticsView } from './components/diagnostics/DiagnosticsView';
 import { CyclesView } from './components/diagnostics/CyclesView';
 import { FileExplorer } from './components/explorer/FileExplorer';
@@ -22,6 +22,7 @@ export function App() {
       return (
         <ReportsHistoryView
           reportsData={ws.reportsData}
+          authSession={ws.authSession}
           activeReportId={report?.id ?? null}
           isLoading={ws.isLoadingReports}
           error={ws.reportsError}
@@ -43,6 +44,7 @@ export function App() {
             void ws.runGitHubAnalysis(url);
           }}
           isAnalyzing={ws.isAnalyzing}
+          authSession={ws.authSession}
           recentReports={ws.reportsData?.items ?? []}
           onOpenReport={(id) => void ws.openSavedReport(id)}
         />
@@ -176,6 +178,18 @@ export function App() {
         statusSnapshot={ws.statusSnapshot}
         isCheckingStatus={ws.isCheckingStatus}
         onRefreshStatus={() => void ws.loadStatus()}
+        authSession={ws.authSession}
+        isCheckingAuth={ws.isCheckingAuth}
+        isRedirectingToGitHub={ws.isRedirectingToGitHub}
+        isLoggingOut={ws.isLoggingOut}
+        savedReportsTotal={ws.reportsData?.total ?? null}
+        onStartGitHubSignIn={ws.startGitHubSignIn}
+        onSignOut={() => void ws.signOut()}
+        onRetryAuth={() => void ws.loadAuthSession()}
+        onOpenReports={() => {
+          ws.setActiveTab('reports');
+          ws.setMobilePane('workspace');
+        }}
       />
 
       <SubNav
@@ -196,10 +210,59 @@ export function App() {
       />
 
       {(ws.isAnalyzing ||
+        ws.authNotice ||
         ws.validationError ||
         ws.analysisError ||
         (report && (!report.saved || !report.coverage.complete))) && (
         <div className="banner-stack">
+          {ws.authNotice && (
+            <div
+              className={`banner banner--${ws.authNotice.tone}`}
+              role={ws.authNotice.tone === 'error' ? 'alert' : 'status'}
+              aria-live="polite"
+            >
+              <div className="banner-content">
+                {ws.authNotice.tone === 'ok' ? (
+                  <CheckCircle2 size={14} aria-hidden="true" />
+                ) : (
+                  <AlertTriangle size={14} aria-hidden="true" />
+                )}
+                <span>
+                  <strong>{ws.authNotice.title}:</strong> {ws.authNotice.message}
+                </span>
+              </div>
+              <div className="banner-actions">
+                {ws.authNotice.showSignIn && (
+                  <a
+                    href="/api/auth/github"
+                    className="btn btn--sm btn--primary"
+                    onClick={() => ws.startGitHubSignIn()}
+                  >
+                    Sign in again
+                  </a>
+                )}
+                {ws.authNotice.showSignOutToGuest && (
+                  <button
+                    type="button"
+                    className="btn btn--sm"
+                    onClick={() => void ws.signOut()}
+                    disabled={ws.isLoggingOut}
+                  >
+                    Continue as guest
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn--sm"
+                  onClick={() => ws.setAuthNotice(null)}
+                  aria-label="Dismiss account notice"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            </div>
+          )}
+
           {ws.isAnalyzing && (
             <div className="banner banner--loading" role="status" aria-live="polite">
               <div className="banner-content">
@@ -328,6 +391,7 @@ export function App() {
 
       <StatusBar
         statusSnapshot={ws.statusSnapshot}
+        authSession={ws.authSession}
         report={report}
         isAnalyzing={ws.isAnalyzing}
         analyzingLabel={ws.analyzingLabel}

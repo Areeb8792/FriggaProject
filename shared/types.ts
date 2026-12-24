@@ -341,3 +341,39 @@ export interface ReportImpactResponseData {
   saved: boolean;
   impact: ImpactResult;
 }
+
+/**
+ * GitHub OAuth session & account contracts (Phase 7).
+ */
+
+export type AuthSessionStatus =
+  | 'disabled'
+  | 'guest'
+  | 'authenticated'
+  | 'expired'
+  | 'unavailable';
+
+export interface AuthUserSummary {
+  githubId: number;
+  login: string;
+  name: string | null;
+  avatarUrl: string | null;
+  profileUrl: string;
+}
+
+export interface AuthRetentionInfo {
+  guestReportTtlDays: number;
+  accountReportTtlDays: number;
+  maxReportsPerSession: number;
+}
+
+export interface AuthSessionResponse {
+  enabled: boolean;
+  authenticated: boolean;
+  status: AuthSessionStatus;
+  login: string | null;
+  user: AuthUserSummary | null;
+  savedReportCount: number | null;
+  sessionExpiresAt: string | null;
+  retention: AuthRetentionInfo;
+}

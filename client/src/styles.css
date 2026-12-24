@@ -470,6 +470,19 @@ code {
   color: #702323;
 }
 
+.banner--ok {
+  background: var(--ok-bg);
+  border-bottom-color: var(--ok-border);
+  color: #1c4c42;
+}
+
+.banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
 .atlas-notice {
   display: flex;
   align-items: center;
@@ -1987,5 +2000,157 @@ code {
   .statusbar {
     padding: 0.35rem 0.75rem;
     font-size: 0.65rem;
+  }
+}
+
+.topbar-controls { flex-wrap: wrap; max-width: 100%; }
+.topbar-controls a { text-decoration: none; }
+.topbar-controls .btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+
+/* Account control & Paper Atlas popover */
+.account-inline-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.account-menu-wrap {
+  position: relative;
+}
+
+.account-trigger {
+  gap: 0.4rem;
+}
+
+.account-avatar {
+  width: 16px;
+  height: 16px;
+  border-radius: 2px;
+  object-fit: cover;
+  border: 1px solid rgba(241, 240, 232, 0.35);
+  flex-shrink: 0;
+}
+
+.account-avatar--fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--prussian-hover);
+  color: #f1f0e8;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 600;
+}
+
+.account-popover {
+  position: absolute;
+  top: calc(100% + 0.38rem);
+  right: 0;
+  z-index: 40;
+  width: 280px;
+  max-width: calc(100vw - 1.5rem);
+  background: var(--panel-inspector);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  padding: 0.7rem 0.75rem;
+  box-shadow: 0 6px 18px rgba(27, 48, 61, 0.16);
+}
+
+.account-popover-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.account-popover-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 0.82rem;
+}
+
+.account-popover-title strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-meta-list {
+  margin: 0.55rem 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.71rem;
+}
+
+.account-meta-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.account-meta-list dt {
+  color: var(--ink-secondary);
+}
+
+.account-meta-list dd {
+  margin: 0;
+  font-weight: 500;
+  text-align: right;
+}
+
+.account-isolation-note {
+  margin: 0 0 0.55rem;
+  font-size: 0.71rem;
+  line-height: 1.4;
+}
+
+.account-popover-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.account-action-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.36rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.76rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.account-action-btn:hover:not(:disabled) {
+  background: var(--explorer-selected);
+  border-color: var(--border);
+}
+
+.account-action-btn--danger {
+  color: var(--danger);
+}
+
+.account-action-btn--danger:hover:not(:disabled) {
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+}
+
+@media (max-width: 640px) {
+  .account-popover {
+    left: 0;
+    right: auto;
   }
 }

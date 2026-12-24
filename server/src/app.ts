@@ -1,3 +1,4 @@
+import { createAuth } from './auth.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import express, { type Express } from 'express';
@@ -27,6 +28,9 @@ export interface CreateAppOptions {
   config?: AppConfig;
   reportStore?: ReportStore;
   githubFetchImpl?: FetchLike;
+  oauthFetchImpl?: FetchLike;
+  githubWebOrigin?: string;
+  githubApiOrigin?: string;
   now?: () => Date;
   rateLimitNow?: () => number;
 }
@@ -39,6 +43,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
     options.getDatabaseStatus ?? (() => defaultGetDatabaseStatus(mongodbConfigured));
 
   app.disable('x-powered-by');
+  if (config.trustProxy) {
+    app.set('trust proxy', 1);
+  }
   app.use(
     helmet({
       contentSecurityPolicy: {
@@ -46,7 +53,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
           defaultSrc: ["'self'"],
           scriptSrc: ["'self'"],
           styleSrc: ["'self'", "'unsafe-inline'"],
-          imgSrc: ["'self'", 'data:'],
+          imgSrc: ["'self'", 'data:', 'https://avatars.githubusercontent.com'],
           connectSrc: ["'self'"],
           objectSrc: ["'none'"],
           baseUri: ["'self'"],
@@ -73,7 +80,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   const reportController = createReportController(reportService);
 
   const sessionMiddleware = createSessionMiddleware(config.session, config.isProduction);
-  const csrfGuard = createSameOriginCsrfGuard(config.isProduction);
+  const csrfGuard = createSameOriginCsrfGuard(config.isProduction, config.oauth.origin);
   const generalRateLimiter = createRateLimiter({
     maxRequests: config.rateLimit.generalMaxRequests,
     windowMs: config.rateLimit.generalWindowMs,
@@ -87,9 +94,27 @@ export function createApp(options: CreateAppOptions = {}): Express {
     keyPrefix: 'analyze',
   });
 
+  const authRateLimiter = createRateLimiter({
+    maxRequests: config.rateLimit.authMaxRequests,
+    windowMs: config.rateLimit.authWindowMs,
+    now: options.rateLimitNow,
+    keyPrefix: 'auth',
+  });
+
+  const auth = createAuth({
+    config,
+    getDatabaseStatus: readDatabaseStatus,
+    fetchImpl: options.oauthFetchImpl,
+    now: options.now,
+    authRateLimiter,
+    githubWebOrigin: options.githubWebOrigin,
+    githubApiOrigin: options.githubApiOrigin,
+  });
+  app.use('/api/auth', csrfGuard, auth.router);
   app.use(
     '/api/reports',
     csrfGuard,
+    auth.identity,
     sessionMiddleware,
     createReportRouter({
       controller: reportController,

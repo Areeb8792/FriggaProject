@@ -1,11 +1,12 @@
 import { Play, Sparkles } from 'lucide-react';
-import type { ReportSummary } from '../../../../shared/types';
+import type { AuthSessionResponse, ReportSummary } from '../../../../shared/types';
 import { formatShortSha, formatTimestamp } from '../../utils/formatting';
 
 interface FirstRunHeroProps {
   onLoadDemo: () => void;
   onAnalyzeSuggestedRepo: (url: string) => void;
   isAnalyzing: boolean;
+  authSession: AuthSessionResponse | null;
   recentReports: readonly ReportSummary[];
   onOpenReport: (id: string) => void;
 }
@@ -14,6 +15,7 @@ export function FirstRunHero({
   onLoadDemo,
   onAnalyzeSuggestedRepo,
   isAnalyzing,
+  authSession,
   recentReports,
   onOpenReport,
 }: FirstRunHeroProps) {
@@ -74,11 +76,16 @@ export function FirstRunHero({
         </section>
 
         <section className="spec-block">
-          <h3 className="atlas-subheading">Recent Saved Reports</h3>
+          <h3 className="atlas-subheading">
+            {authSession?.authenticated && authSession.user
+              ? `Recent Account Reports (@${authSession.user.login})`
+              : 'Recent Saved Reports'}
+          </h3>
           {recentReports.length === 0 ? (
             <p className="muted" style={{ fontSize: '0.8rem', margin: 0 }}>
-              No saved reports yet in this browser session. Enter a public GitHub URL above or
-              load the 7-file sample.
+              {authSession?.authenticated && authSession.user
+                ? 'No saved reports exist on your GitHub account yet. Analyze a public GitHub URL above or load the 7-file sample.'
+                : 'No saved reports yet in this browser session. Enter a public GitHub URL above or load the 7-file sample.'}
             </p>
           ) : (
             <ul className="inspector-list">

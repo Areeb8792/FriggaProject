@@ -131,6 +131,7 @@ describe('RepoLens Workspace UI flows', () => {
 
     globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url === '/api/auth/me') return jsonResponse(200, { enabled: false, login: null });
 
       if (url === '/api/health') {
         return jsonResponse(200, {
@@ -254,6 +255,7 @@ describe('RepoLens Workspace UI flows', () => {
 
     globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url === '/api/auth/me') return jsonResponse(200, { enabled: false, login: null });
 
       if (url === '/api/health') {
         return jsonResponse(200, {
@@ -343,6 +345,7 @@ describe('RepoLens Workspace UI flows', () => {
 
     globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url === '/api/auth/me') return jsonResponse(200, { enabled: false, login: null });
 
       if (url === '/api/health') {
         return jsonResponse(200, {
@@ -468,6 +471,7 @@ describe('RepoLens Workspace UI flows', () => {
 
     globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url === '/api/auth/me') return jsonResponse(200, { enabled: false, login: null });
 
       if (url === '/api/health') {
         return jsonResponse(200, {
@@ -564,6 +568,252 @@ describe('RepoLens Workspace UI flows', () => {
       assert.deepEqual(deletedIds, [sample.id]);
       assert.ok(screen.getByText(/No saved reports exist in this session yet/i));
       assert.equal(screen.queryByText(/Unsaved transient report/i), null);
+    });
+  });
+});
+
+describe('optional GitHub account control', () => {
+  it('supports guest sign-in CTA, URL callback scrubbing, account popover metadata, logout isolation, and error banners', async () => {
+    const { AccountControl } = await import('../src/components/layout/AccountControl.js');
+    const authPayload = (overrides: Record<string, unknown> = {}) => ({
+      enabled: true,
+      authenticated: false,
+      status: 'guest',
+      login: null,
+      user: null,
+      savedReportCount: null,
+      sessionExpiresAt: null,
+      retention: { guestReportTtlDays: 7, accountReportTtlDays: 30, maxReportsPerSession: 20 },
+      ...overrides,
+    });
+
+    // 1. Standalone AccountControl renders Sign in link for guests.
+    const guestControl = render(
+      <AccountControl
+        authSession={authPayload() as never}
+        isCheckingAuth={false}
+        isRedirectingToGitHub={false}
+        isLoggingOut={false}
+        savedReportsTotal={null}
+        onStartGitHubSignIn={() => undefined}
+        onSignOut={() => undefined}
+        onRetryAuth={() => undefined}
+        onOpenReports={() => undefined}
+      />,
+    );
+    assert.equal(
+      (await screen.findByRole('link', { name: 'Sign in with GitHub' })).getAttribute('href'),
+      '/api/auth/github',
+    );
+    guestControl.unmount();
+
+    // 2. Full App handles ?auth=success callback, scrubs URL query, opens saved account report, and restores guest history cleanly on logout.
+    window.history.replaceState(null, '', '/?auth=success');
+    const accountDetail: ReportDetail = {
+      ...makeSampleDetail(true),
+      id: '6769a2f00000000000000777',
+      repository: {
+        ...makeSampleDetail(true).repository,
+        owner: 'acme',
+        name: 'account-repo',
+        fullName: 'acme/account-repo',
+        url: 'https://github.com/acme/account-repo',
+      },
+    };
+    const accountSummary: ReportSummary = {
+      id: accountDetail.id,
+      source: 'sample',
+      repositoryName: 'account-repo',
+      repositoryFullName: 'acme/account-repo',
+      commitSha: 'acctsha1',
+      analyzedAt: '2026-12-24T12:00:00.000Z',
+      fileCount: 7,
+      edgeCount: 7,
+      cycleCount: 1,
+      coverageComplete: true,
+      analyzedFiles: 7,
+      supportedSourceFiles: 7,
+      analysisDurationMs: 12,
+    };
+    const guestSummary: ReportSummary = {
+      id: '6769a2f00000000000000111',
+      source: 'sample',
+      repositoryName: 'sample-checkout',
+      repositoryFullName: 'repolens/sample-checkout',
+      commitSha: 'guestsha1',
+      analyzedAt: '2026-12-24T11:50:00.000Z',
+      fileCount: 7,
+      edgeCount: 7,
+      cycleCount: 1,
+      coverageComplete: true,
+      analyzedFiles: 7,
+      supportedSourceFiles: 7,
+      analysisDurationMs: 10,
+    };
+
+    let currentAuth = authPayload({
+      authenticated: true,
+      status: 'authenticated',
+      login: 'tester',
+      user: {
+        githubId: 42,
+        login: 'tester',
+        name: 'Test Engineer',
+        avatarUrl: 'https://avatars.githubusercontent.com/u/42?v=4',
+        profileUrl: 'https://github.com/tester',
+      },
+      savedReportCount: 1,
+      sessionExpiresAt: '2026-12-31T12:00:00.000Z',
+    });
+    let logoutStatus = 503;
+
+    globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url === '/api/auth/me') return jsonResponse(200, currentAuth);
+      if (url === '/api/auth/logout' && init?.method === 'POST') {
+        if (logoutStatus === 204) {
+          currentAuth = authPayload();
+          return new Response(null, { status: 204 });
+        }
+        return jsonResponse(logoutStatus, {});
+      }
+      if (url === '/api/health') {
+        return jsonResponse(200, {
+          ok: true,
+          service: 'repolens',
+          status: 'alive',
+          timestamp: '2026-12-24T12:00:00.000Z',
+          uptimeSeconds: 10,
+        });
+      }
+      if (url === '/api/ready') {
+        return jsonResponse(200, {
+          ok: true,
+          service: 'repolens',
+          status: 'ready',
+          timestamp: '2026-12-24T12:00:00.000Z',
+          database: { state: 'connected', readyState: 1, configured: true, message: 'Connected' },
+          note: 'Ready.',
+        });
+      }
+      if (url.startsWith('/api/reports?')) {
+        const items = currentAuth.authenticated ? [accountSummary] : [guestSummary];
+        return jsonResponse(200, {
+          success: true,
+          data: { items, page: 1, limit: 12, total: items.length, totalPages: 1 },
+          warnings: [],
+        });
+      }
+      if (url === `/api/reports/${accountDetail.id}`) {
+        return jsonResponse(200, { success: true, data: accountDetail, warnings: [] });
+      }
+      if (url.includes('/impact?')) {
+        return jsonResponse(200, {
+          success: true,
+          data: {
+            reportId: accountDetail.id,
+            source: 'sample',
+            saved: true,
+            impact: computeReverseImpact(accountDetail.analysis, 'pricing.ts'),
+          },
+          warnings: [],
+        });
+      }
+      return jsonResponse(404, { ok: false, success: false, error: { code: 'NOT_FOUND', message: 'Not found' } });
+    };
+
+    render(<App />);
+
+    // Query param is scrubbed and connected banner renders WITHOUT triggering any URL validation error banner.
+    await waitFor(() => {
+      assert.equal(window.location.search, '');
+      assert.ok(screen.getByText(/GitHub account connected/i));
+      assert.equal(screen.queryByRole('alert'), null);
+      assert.equal(
+        screen.getByLabelText('GitHub repository URL').getAttribute('aria-invalid'),
+        'false',
+      );
+      assert.ok(screen.getByText('acme/account-repo'));
+    });
+
+    // Open saved account report cleanly while signed in.
+    fireEvent.click(screen.getByRole('button', { name: /acme\/account-repo/i }));
+    await waitFor(() => {
+      assert.ok(screen.getByText(/acme\/account-repo/i));
+      assert.ok(screen.getByLabelText('File explorer').textContent?.includes('pricing.ts'));
+    });
+
+    // Account trigger opens Paper Atlas menu displaying verified metadata.
+    const accountBtn = await screen.findByRole('button', { name: /@tester/i });
+    fireEvent.click(accountBtn);
+    const menu = await screen.findByRole('menu', { name: /GitHub account details/i });
+    assert.ok(within(menu).getByText('Test Engineer'));
+    assert.ok(within(menu).getByText(/#42/));
+    assert.ok(within(menu).getByText(/30d account · 7d guest/));
+
+    // Sign-out failure reports honest error banner without claiming success.
+    fireEvent.click(within(menu).getByRole('menuitem', { name: /Sign out/i }));
+    await waitFor(() => {
+      assert.match(screen.getByRole('alert').textContent ?? '', /Sign-out failed/);
+    });
+
+    // Successful sign-out clears active account report & details cleanly and restores isolated guest history.
+    logoutStatus = 204;
+    fireEvent.click(screen.getByRole('button', { name: /@tester/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Sign out/i }));
+    await waitFor(() => {
+      assert.equal((screen.getByRole('link', { name: 'Sign in with GitHub' })).getAttribute('href'), '/api/auth/github');
+      assert.ok(screen.getByText(/Switched back to guest mode/i));
+      assert.equal(screen.queryByText(/acme\/account-repo/i), null);
+      assert.ok(screen.getByText('repolens/sample-checkout'));
+    });
+  });
+
+  it('handles ?auth=cancelled redirect cleanly without blocking guest demo mode', async () => {
+    window.history.replaceState(null, '', '/?auth=cancelled');
+    globalThis.fetch = async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url === '/api/auth/me') {
+        return jsonResponse(200, {
+          enabled: true,
+          authenticated: false,
+          status: 'guest',
+          login: null,
+          user: null,
+          savedReportCount: null,
+          sessionExpiresAt: null,
+          retention: { guestReportTtlDays: 7, accountReportTtlDays: 30, maxReportsPerSession: 20 },
+        });
+      }
+      if (url === '/api/health') {
+        return jsonResponse(200, { ok: true, service: 'repolens', status: 'alive', timestamp: '2026-12-24T12:00:00.000Z', uptimeSeconds: 10 });
+      }
+      if (url === '/api/ready') {
+        return jsonResponse(200, {
+          ok: true,
+          service: 'repolens',
+          status: 'ready',
+          timestamp: '2026-12-24T12:00:00.000Z',
+          database: { state: 'connected', readyState: 1, configured: true, message: 'Connected' },
+          note: 'Ready.',
+        });
+      }
+      if (url.startsWith('/api/reports?')) {
+        return jsonResponse(200, {
+          success: true,
+          data: { items: [], page: 1, limit: 12, total: 0, totalPages: 0 },
+          warnings: [],
+        });
+      }
+      return jsonResponse(404, { ok: false, success: false, error: { code: 'NOT_FOUND', message: 'Not found' } });
+    };
+
+    render(<App />);
+
+    await waitFor(() => {
+      assert.equal(window.location.search, '');
+      assert.ok(screen.getByText(/GitHub sign-in cancelled/i));
+      assert.ok(screen.getByRole('button', { name: /Open 7-File Sample Demo/i }));
     });
   });
 });

@@ -25,6 +25,12 @@ services:
       HOST: 0.0.0.0
       PORT: 3001
       MONGODB_URI: mongodb://mongo:27017/repolens
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3001}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      ACCOUNT_REPORT_TTL_DAYS: ${ACCOUNT_REPORT_TTL_DAYS:-30}
+      OAUTH_SESSION_TTL_DAYS: ${OAUTH_SESSION_TTL_DAYS:-7}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
     security_opt:
       - no-new-privileges:true

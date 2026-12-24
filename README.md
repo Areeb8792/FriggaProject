@@ -16,7 +16,7 @@ Every dependency, circular dependency witness, and change-impact path in RepoLen
 4. **Reverse-BFS Change Impact**: Inspect direct (1-hop) and indirect (2+ hops) importers in the hairline-divided `Impact Inspector` and collapsible shortest-path evidence drawer, excluding the selected file itself.
 5. **Circular Dependency Inspector**: Detect real closed directed cycle paths via Tarjan's SCC algorithm + canonical bounded DFS, highlighted in copper-orange.
 6. **Diagnostics Workspace**: Separates unresolved imports, ambiguous casing matches, shadowed resolution candidates, dynamic/CommonJS forms, parse failures, and root-escape/alias warnings from ordinary external packages in a clean technical inspection table.
-7. **Session-Scoped Report History & Live Status Bar**: Persist, reopen, delete, and reanalyze repository reports in MongoDB scoped to an `HttpOnly`, `SameSite=Lax` anonymous browser session cookie (capped at 20 reports per session with 7-day TTL), accompanied by a persistent bottom telemetry bar displaying real-time parser, API, database, and coverage status.
+7. **Guest and GitHub Account History**: Explore public repositories immediately as a guest (browser-scoped `repolens_sid`, 7-day default TTL) or sign in optionally with GitHub OAuth (30-day default TTL synced by immutable GitHub user ID across browsers). Guest and account report histories remain strictly isolated and neither deletes nor auto-merges the other (default cap: 20 reports per scope).
 
 ---
 
@@ -60,16 +60,17 @@ Every dependency, circular dependency witness, and change-impact path in RepoLen
 
 ```text
 React UI (client/)
-   │  same-origin fetch + repolens_sid cookie + AbortController
+   │  same-origin fetch + repolens_sid (guest) / repolens_acct (GitHub) + AbortController
    ▼
 Express API (server/src/)
-   ├─ POST /api/reports ──► GitHub REST Client (api.github.com, pinned commit SHA)
+   ├─ /api/auth/*     ──► GitHub OAuth PKCE S256 -> users & oauthsessions collections (no stored tokens)
+   ├─ POST /api/reports ─► GitHub REST Client (api.github.com, pinned commit SHA)
    │                             │
    │                             ▼
    │                        Static Engine (analysis/: TS AST -> Resolver -> Tarjan SCC)
    │                             │
    │                             ▼
-   │                        MongoDB 7 (reports collection, SHA-256 sessionHash, 7d TTL)
+   │                        MongoDB 7 (reports collection, SHA-256 sessionHash: 7d guest / 30d account)
    └─ GET /api/reports/:id/impact?file=... ──► computeReverseImpact() (Reverse BFS)
 ```
 
@@ -103,10 +104,34 @@ Express API (server/src/)
 | `GET` | `/api/reports/:id/impact?file=...` | Compute reverse impact from stored report (or `sample` / `sample-transient`) |
 | `DELETE` | `/api/reports/:id` | Delete a session-owned report (`204`) |
 | `POST` | `/api/reports/:id/reanalyze` | Re-fetch latest default-branch commit for a GitHub report (preserves old snapshot) |
+| `GET` | `/api/auth/me` | Return GitHub sign-in status, optional profile metadata, saved count, and retention rules |
+| `GET` | `/api/auth/github` | Initiate Authorization Code + PKCE (`S256`) GitHub redirect with browser binding |
+| `GET` | `/api/auth/github/callback` | Exchange OAuth grant server-side, upsert `User`, issue `repolens_acct`, redirect to app |
+| `POST` | `/api/auth/logout` | Revoke active browser's account session (`Origin` + `X-RepoLens: logout`, `204`) |
 
 See [docs/API.md](docs/API.md) and [docs/openapi.json](docs/openapi.json) for full schemas and error codes.
 
 ---
+
+## Optional GitHub sign-in
+
+The default installation works without GitHub credentials. Guests can run the demo, analyze public repositories and reopen saved reports in the same browser.
+
+1. [Register a dedicated OAuth App](https://github.com/settings/applications/new). For Vite use homepage `http://localhost:5173` and callback `http://localhost:5173/api/auth/github/callback`. For Compose use port 3001 for both. Use separate apps for local and public environments.
+2. Set `APP_ORIGIN` to the exact browser origin without a trailing slash. Set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` in the server environment or an untracked local .env. Never use VITE_ prefixes. Start MongoDB and restart the application. Use HTTPS for public instances and preserve the original Host header at your proxy.
+3. Choose **Sign in with GitHub**. No private repository permissions are requested. Signing in does not change GitHub ingestion quotas or grant private repository access. The optional server-side GITHUB_TOKEN remains separate.
+4. To verify, save a guest sample, sign in and save another report. Sign in with the same account in a second browser and check History. Sign out and confirm the first browser returns to its original guest history. Also test denial, expired sessions and another account before deployment.
+
+See [authentication design and endpoints](docs/API.md#github-sign-in). The repository screenshots depict the workspace in guest mode (including **Sign in with GitHub** in [impact-atlas.png](docs/screenshots/impact-atlas.png)).
+
+| Capability | Guest Mode | GitHub Account |
+|---|---|---|
+| 7-File Sample & Public GitHub Analysis | Yes | Yes |
+| Dependency Topology, Impact Atlas, Cycles & Diagnostics | Yes | Yes |
+| Report Persistence Scope | Browser cookie (`repolens_sid`) | Stable numeric `githubId` |
+| Report Retention TTL (Default) | `7` days | `30` days |
+| Cross-Browser History & Multi-Device Access | No (browser-only) | Yes |
+| Account Logout & Single-Browser Revocation | N/A | Yes (restores isolated guest history) |
 
 ## Installation & Execution
 
@@ -140,7 +165,8 @@ docker compose up --build
 - `MONGODB_URI` (local connection string; leave empty to run sample mode without MongoDB)
 - `GITHUB_TOKEN` (optional server-side token for higher public GitHub rate limits; never sent to client or logs)
 - `GITHUB_MAX_FILES` (`30`), `GITHUB_MAX_FILE_BYTES` (`131072`), `GITHUB_MAX_TOTAL_BYTES` (`1048576`), `GITHUB_CONCURRENCY` (`3`), `GITHUB_TIMEOUT_MS` (`25000`)
-- `MAX_REPORTS_PER_SESSION` (`20`), `REPORT_TTL_DAYS` (`7`), `SESSION_COOKIE_NAME` (`repolens_sid`)
+- `MAX_REPORTS_PER_SESSION` (`20`), `REPORT_TTL_DAYS` (`7`), `ACCOUNT_REPORT_TTL_DAYS` (`30`), `OAUTH_SESSION_TTL_DAYS` (`7`), `SESSION_COOKIE_NAME` (`repolens_sid`), `TRUST_PROXY` (`false`)
+- Optional OAuth (`APP_ORIGIN`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`): leave empty to run strictly in guest mode
 
 ---
 
@@ -148,9 +174,9 @@ docker compose up --build
 
 ```bash
 npm run typecheck                       # TypeScript checks (server, analysis, shared, React client, tests)
-REQUIRE_MONGO_TESTS=1 npm test          # Full 72-test suite across 9 suites (requires reachable MongoDB)
+REQUIRE_MONGO_TESTS=1 npm test          # Full 78-test / 11-suite run including strict MongoDB & OAuth integration
 npm run test:client                     # Frontend utility & JSDOM React workspace component tests
-npm audit --omit=dev --audit-level=high # Production dependency vulnerability audit
+npm audit --omit=dev --audit-level=high # Production dependency vulnerability audit (0 vulnerabilities)
 ```
 
 CI runs on pushes and pull requests via [.github/workflows/ci.yml](.github/workflows/ci.yml) with a live `mongo:7` service container and strict `REQUIRE_MONGO_TESTS=1`.
@@ -159,7 +185,7 @@ CI runs on pushes and pull requests via [.github/workflows/ci.yml](.github/workf
 
 ## Security & Known Limitations
 
-- **Security design**: Analyzed repository code is never executed or installed; outbound requests target only `https://api.github.com` with `redirect: 'manual'` and atomic response/byte-budget caps; private repositories are rejected; session cookies (`repolens_sid`) use `HttpOnly`/`SameSite=Lax`, SHA-256 server-side hashing, and same-origin CSRF guards; dual IP + session rate limiting prevents cookie-less limit bypasses; `mongoose@9.13.6` keeps `npm audit` at `0` vulnerabilities.
+- **Security design**: Analyzed repository code is never executed or installed; repository ingestion requests target only `https://api.github.com` with `redirect: 'manual'` and atomic response/byte-budget caps; private repositories are rejected; authentication uses Authorization Code + PKCE (`S256`) with single-use browser-bound grants, immutable `githubId` ownership, and zero stored OAuth access tokens; `repolens_sid` / `repolens_acct` cookies use `HttpOnly`/`SameSite=Lax`, SHA-256 server-side hashing, and same-origin CSRF guards; Helmet CSP locks images to `'self' data: https://avatars.githubusercontent.com`; dual IP + session rate limiting prevents cookie-less limit bypasses; `mongoose@9.13.6` keeps `npm audit` at `0` vulnerabilities.
 - **Known limitations**: Path-only module resolution does not read `tsconfig.json` `paths` or `package.json` `main`/`exports`/`imports`; dynamic `import(...)`, `require(...)`, `import = require(...)`, and `export =` are reported in diagnostics rather than statically resolved; anonymous GitHub analysis caps at `30` source files per snapshot (`60` GitHub requests/hr per IP without `GITHUB_TOKEN`) and clearly marks partial coverage.
 
 ---
@@ -168,7 +194,7 @@ CI runs on pushes and pull requests via [.github/workflows/ci.yml](.github/workf
 
 RepoLens documents genuine investigations conducted in the Frigga CodeZero (`frigga.code0`) VS Code extension in [docs/CODE0_ACTIVITIES.md](docs/CODE0_ACTIVITIES.md), verifying every suggestion independently against the codebase and tests:
 - **Completed & verified**: AST stack traversal and invalid nested export handling (Activity 1); module resolution precedence, root-escape guards, and identification of the documented `package.json` `main` scope limit (Activity 2); reverse BFS queue trace, cycle termination, self-exclusion, and shortest-path tie-breaking on the 7-file `pricing.ts` demo (Activity 3).
-- **Pending candidate sessions**: Optional follow-up CodeZero prompts prepared in [docs/CODE0_ACTIVITIES.md](docs/CODE0_ACTIVITIES.md) covering missing engine edge cases, `POST /api/reports`, frontend stale-request cancellation, and Phase 5 security hardening.
+- Full prompts and independent codebase/test verification are recorded in [docs/CODE0_ACTIVITIES.md](docs/CODE0_ACTIVITIES.md).
 
 ---
 

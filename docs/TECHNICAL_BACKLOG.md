@@ -8,11 +8,13 @@
 
 ---
 
-## Completed Milestones (Phases 1–5)
+## Completed Milestones (Phases 1–7)
 - **Phase 1 (Foundation)** & **Phase 2 (Dependency Engine)**: Approved / verified (`49/49` baseline tests).
 - **Phase 3 (GitHub Integration, REST API & MongoDB Persistence)**: Implemented and verified (`60/60` tests passing across `7` suites).
 - **Phase 4 (Interactive Frontend & Dependency Visualization)**: Implemented dark workspace UI (`66/66` tests passing across `9` suites).
 - **Phase 5 (Security Hardening, CI/CD, Containerization & Delivery QA)**: Upgraded `mongoose` to `9.13.6` (`0` npm audit vulnerabilities), hardened dual IP+session rate limiting and atomic byte-budget reservation, added `.github/workflows/ci.yml` and multi-stage non-root `Dockerfile`/`docker-compose.yml`, and expanded tests (`70/70` passing).
+- **Architecture Atlas Redesign (`feat/architecture-atlas-ui`)**: Warm architectural-paper frontend redesign, radial Impact Atlas rings, locally bundled IBM Plex Sans & JetBrains Mono fonts (`72/72` passing).
+- **Phase 7 (GitHub OAuth Integration, Production Hardening & Account UI)**: Added Authorization Code + PKCE (`S256`) GitHub sign-in, persistent `User` model keyed by numeric `githubId`, guest vs account (`30`-day vs `7`-day) retention isolation, `avatars.githubusercontent.com` CSP allowance, Paper Atlas account menu, cross-tab sync, `SESSION_EXPIRED` / `ACCOUNT_UNAVAILABLE` recovery, and expanded OAuth + UI integration tests.
 
 ---
 
@@ -39,7 +41,6 @@
 
 ---
 
-## Remaining Candidate Tasks
+## Live OAuth Credential Requirement (External Configuration)
 
-- Configure Git author identity (`user.name` / `user.email`), create clean Git commits, and push to `https://github.com/Areeb8792/FriggaProject.git`.
-- Complete at least one additional genuine CodeZero VS Code activity (`docs/CODE0_ACTIVITIES.md` Activities 3–6) to satisfy the assessment minimum.
+- Live end-to-end browser sign-in against `github.com` requires server environment configuration (`APP_ORIGIN`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`) from a GitHub OAuth App; until configured, RepoLens operates safely in guest mode and tests validate the complete OAuth lifecycle using realistic stubbed upstream GitHub responses against live MongoDB 7.
