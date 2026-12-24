@@ -200,7 +200,7 @@ Reanalyze a saved `github` report against the latest commit on its default branc
 
 - GET /api/auth/me returns { enabled, login } with a nullable GitHub handle. Guest-only installations expose only this auth endpoint.
 - GET /api/auth/github starts the browser redirect with random state, browser binding and S256 PKCE.
-- GET /api/auth/github/callback consumes the grant once and redirects to / on success or /?auth=failed or /?auth=cancelled on failure. Exclude callback query strings from proxy and monitoring logs.
+- GET /api/auth/github/callback consumes the grant once and redirects to /?auth=success on success or /?auth=failed or /?auth=cancelled on failure. Exclude callback query strings from proxy and monitoring logs.
 - POST /api/auth/logout requires the configured Origin and X-RepoLens: logout. Returns 204 after revoking this browser's account session. Other devices stay signed in.
 
 All report routes enforce the active account owner when authenticated. Guests retain their separate browser history. A rejected account session can return 401 and an unreachable account store can return 503. Reload to refresh identity.

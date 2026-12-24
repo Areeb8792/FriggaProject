@@ -131,6 +131,7 @@ describe('RepoLens Workspace UI flows', () => {
 
     globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url === '/api/auth/me') return jsonResponse(200, { enabled: false, login: null });
 
       if (url === '/api/health') {
         return jsonResponse(200, {
@@ -254,6 +255,7 @@ describe('RepoLens Workspace UI flows', () => {
 
     globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url === '/api/auth/me') return jsonResponse(200, { enabled: false, login: null });
 
       if (url === '/api/health') {
         return jsonResponse(200, {
@@ -343,6 +345,7 @@ describe('RepoLens Workspace UI flows', () => {
 
     globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url === '/api/auth/me') return jsonResponse(200, { enabled: false, login: null });
 
       if (url === '/api/health') {
         return jsonResponse(200, {
@@ -468,6 +471,7 @@ describe('RepoLens Workspace UI flows', () => {
 
     globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url === '/api/auth/me') return jsonResponse(200, { enabled: false, login: null });
 
       if (url === '/api/health') {
         return jsonResponse(200, {
@@ -565,5 +569,20 @@ describe('RepoLens Workspace UI flows', () => {
       assert.ok(screen.getByText(/No saved reports exist in this session yet/i));
       assert.equal(screen.queryByText(/Unsaved transient report/i), null);
     });
+  });
+});
+
+describe('optional GitHub account control', () => {
+  it('shows a sign-in link for guests and handles logout failure without claiming success', async () => {
+    const { AccountControl } = await import('../src/components/layout/AccountControl.js');
+    globalThis.fetch = async () => jsonResponse(200, { enabled: true, login: null });
+    const guest = render(<AccountControl />);
+    assert.equal((await screen.findByRole('link', { name: 'Sign in with GitHub' })).getAttribute('href'), '/api/auth/github');
+    guest.unmount();
+    globalThis.fetch = async input => String(input).endsWith('/logout')
+      ? jsonResponse(503, {}) : jsonResponse(200, { enabled: true, login: 'tester' });
+    render(<AccountControl />);
+    fireEvent.click(await screen.findByRole('button', { name: /@tester/ }));
+    assert.match((await screen.findByRole('alert')).textContent || '', /Sign-out failed/);
   });
 });

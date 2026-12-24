@@ -41,14 +41,14 @@ export function createAuth(config = oauthConfig(process.env), request = fetch) {
     const token = parseCookieHeader(req.headers.cookie)[sid];
     if (!config || !token) return next();
     if (!available()) {
-      res.status(503).json({ error: { code: 'ACCOUNT_UNAVAILABLE', message: 'Cannot verify account. Retry shortly.' } });
+      res.status(503).json({ ok: false, success: false, error: { code: 'ACCOUNT_UNAVAILABLE', message: 'Cannot verify account. Retry shortly.' } });
       return;
     }
     const session = await Sessions.findOne({ _id: hashSessionToken(token), expiresAt: { $gt: new Date() } }).lean();
     if (!session?.owner || !session.login) {
       res.clearCookie(sid, cookie);
       if (req.baseUrl === '/api/reports') {
-        res.status(401).json({ error: { code: 'SESSION_EXPIRED', message: 'Session expired. Reload to continue.' } });
+        res.status(401).json({ ok: false, success: false, error: { code: 'SESSION_EXPIRED', message: 'Session expired. Reload to continue.' } });
         return;
       }
     } else {
@@ -112,7 +112,7 @@ export function createAuth(config = oauthConfig(process.env), request = fetch) {
       await Sessions.create({ _id: hashSessionToken(token), owner: accountOwner(id), login,
         expiresAt: new Date(Date.now() + maxAge) });
       res.cookie(sid, token, { ...cookie, maxAge });
-      res.redirect(303, '/');
+      res.redirect(303, '/?auth=success');
     } catch {
       res.redirect(303, '/?auth=failed');
     }

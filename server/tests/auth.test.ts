@@ -51,7 +51,7 @@ test('browser-bound GitHub login, replay rejection, account isolation and revoca
     assert.equal((await get(path)).headers.get('location'), '/?auth=failed');
     const response = await get(path, flow);
     assert.equal(response.status, 303);
-    assert.equal(response.headers.get('location'), '/');
+    assert.equal(response.headers.get('location'), '/?auth=success');
     assert.equal((await get(path, flow)).headers.get('location'), '/?auth=failed');
     const cookie = response.headers.getSetCookie().find(v => v.startsWith('__Host-repolens_account='))!;
     assert.match(cookie, /HttpOnly/);

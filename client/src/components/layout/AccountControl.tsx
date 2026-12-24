@@ -9,7 +9,10 @@ export function AccountControl() {
   useEffect(() => {
     const controller = new AbortController();
     const outcome = new URLSearchParams(window.location.search).get('auth');
-    if (outcome) setError(outcome === 'cancelled' ? 'Sign-in cancelled.' : 'Sign-in failed. Please retry.');
+    if (outcome === 'success') {
+      try { window.localStorage.setItem('repolens-auth', String(Date.now())); } catch { /* storage disabled */ }
+      window.history.replaceState(null, '', '/');
+    } else if (outcome) setError(outcome === 'cancelled' ? 'Sign-in cancelled.' : 'Sign-in failed. Please retry.');
     void fetch('/api/auth/me', { signal: controller.signal, cache: 'no-store' })
       .then(async response => {
         if (!response.ok) throw new Error();
