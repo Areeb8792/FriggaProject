@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.client.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": [
+    "shared/**/*.ts",
+    "analysis/**/*.ts",
+    "client/src/**/*.ts",
+    "client/src/**/*.tsx",
+    "client/tests/**/*.ts",
+    "client/tests/**/*.tsx"
+  ]
+}

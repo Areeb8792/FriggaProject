@@ -1,0 +1,57 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+*.tsbuildinfo
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Private keys and credentials
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.*
+*.credentials
+.npmrc
+auth.json
+
+# Local database files
+*.sqlite
+*.sqlite3
+*.db
+data/db/
+.mongo-data/
+
+# Logs and runtime files
+logs/
+*.log
+npm-debug.log*
+
+# Coverage, temporary reports, and test artifacts
+coverage/
+tmp/
+reports/
+*.report.json
+.repolens-tmp/
+
+# Local agent logs and machine-specific configuration
+.agents/
+.agent/
+.claude/
+.codex/
+.code0/
+repolens-loop/
+*.local
+.nvmrc.local
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
