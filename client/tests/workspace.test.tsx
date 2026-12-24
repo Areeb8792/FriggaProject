@@ -573,16 +573,174 @@ describe('RepoLens Workspace UI flows', () => {
 });
 
 describe('optional GitHub account control', () => {
-  it('shows a sign-in link for guests and handles logout failure without claiming success', async () => {
+  it('supports guest sign-in CTA, URL callback scrubbing, account popover metadata, logout isolation, and error banners', async () => {
     const { AccountControl } = await import('../src/components/layout/AccountControl.js');
-    globalThis.fetch = async () => jsonResponse(200, { enabled: true, login: null });
-    const guest = render(<AccountControl />);
-    assert.equal((await screen.findByRole('link', { name: 'Sign in with GitHub' })).getAttribute('href'), '/api/auth/github');
-    guest.unmount();
-    globalThis.fetch = async input => String(input).endsWith('/logout')
-      ? jsonResponse(503, {}) : jsonResponse(200, { enabled: true, login: 'tester' });
-    render(<AccountControl />);
-    fireEvent.click(await screen.findByRole('button', { name: /@tester/ }));
-    assert.match((await screen.findByRole('alert')).textContent || '', /Sign-out failed/);
+    const authPayload = (overrides: Record<string, unknown> = {}) => ({
+      enabled: true,
+      authenticated: false,
+      status: 'guest',
+      login: null,
+      user: null,
+      savedReportCount: null,
+      sessionExpiresAt: null,
+      retention: { guestReportTtlDays: 7, accountReportTtlDays: 30, maxReportsPerSession: 20 },
+      ...overrides,
+    });
+
+    // 1. Standalone AccountControl renders Sign in link for guests.
+    const guestControl = render(
+      <AccountControl
+        authSession={authPayload() as never}
+        isCheckingAuth={false}
+        isRedirectingToGitHub={false}
+        isLoggingOut={false}
+        savedReportsTotal={null}
+        onStartGitHubSignIn={() => undefined}
+        onSignOut={() => undefined}
+        onRetryAuth={() => undefined}
+        onOpenReports={() => undefined}
+      />,
+    );
+    assert.equal(
+      (await screen.findByRole('link', { name: 'Sign in with GitHub' })).getAttribute('href'),
+      '/api/auth/github',
+    );
+    guestControl.unmount();
+
+    // 2. Full App handles ?auth=success callback, scrubs URL query, displays account popover, and handles failed logout accurately.
+    window.history.replaceState(null, '', '/?auth=success');
+    let currentAuth = authPayload({
+      authenticated: true,
+      status: 'authenticated',
+      login: 'tester',
+      user: {
+        githubId: 42,
+        login: 'tester',
+        name: 'Test Engineer',
+        avatarUrl: 'https://avatars.githubusercontent.com/u/42?v=4',
+        profileUrl: 'https://github.com/tester',
+      },
+      savedReportCount: 1,
+      sessionExpiresAt: '2026-12-31T12:00:00.000Z',
+    });
+    let logoutStatus = 503;
+
+    globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url === '/api/auth/me') return jsonResponse(200, currentAuth);
+      if (url === '/api/auth/logout' && init?.method === 'POST') {
+        if (logoutStatus === 204) {
+          currentAuth = authPayload();
+          return new Response(null, { status: 204 });
+        }
+        return jsonResponse(logoutStatus, {});
+      }
+      if (url === '/api/health') {
+        return jsonResponse(200, {
+          ok: true,
+          service: 'repolens',
+          status: 'alive',
+          timestamp: '2026-12-24T12:00:00.000Z',
+          uptimeSeconds: 10,
+        });
+      }
+      if (url === '/api/ready') {
+        return jsonResponse(200, {
+          ok: true,
+          service: 'repolens',
+          status: 'ready',
+          timestamp: '2026-12-24T12:00:00.000Z',
+          database: { state: 'connected', readyState: 1, configured: true, message: 'Connected' },
+          note: 'Ready.',
+        });
+      }
+      if (url.startsWith('/api/reports?')) {
+        return jsonResponse(200, {
+          success: true,
+          data: { items: [], page: 1, limit: 12, total: 0, totalPages: 0 },
+          warnings: [],
+        });
+      }
+      return jsonResponse(404, { ok: false, success: false, error: { code: 'NOT_FOUND', message: 'Not found' } });
+    };
+
+    render(<App />);
+
+    // Query param is scrubbed and connected banner renders.
+    await waitFor(() => {
+      assert.equal(window.location.search, '');
+      assert.ok(screen.getByText(/GitHub account connected/i));
+    });
+
+    // Account trigger opens Paper Atlas menu displaying verified metadata.
+    const accountBtn = await screen.findByRole('button', { name: /@tester/i });
+    fireEvent.click(accountBtn);
+    const menu = await screen.findByRole('menu', { name: /GitHub account details/i });
+    assert.ok(within(menu).getByText('Test Engineer'));
+    assert.ok(within(menu).getByText(/#42/));
+    assert.ok(within(menu).getByText(/30d account · 7d guest/));
+
+    // Sign-out failure reports honest error banner without claiming success.
+    fireEvent.click(within(menu).getByRole('menuitem', { name: /Sign out/i }));
+    await waitFor(() => {
+      assert.match(screen.getByRole('alert').textContent ?? '', /Sign-out failed/);
+    });
+
+    // Successful sign-out switches UI back to Guest mode.
+    logoutStatus = 204;
+    fireEvent.click(screen.getByRole('button', { name: /@tester/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Sign out/i }));
+    await waitFor(() => {
+      assert.equal((screen.getByRole('link', { name: 'Sign in with GitHub' })).getAttribute('href'), '/api/auth/github');
+      assert.ok(screen.getByText(/Switched back to guest mode/i));
+    });
+  });
+
+  it('handles ?auth=cancelled redirect cleanly without blocking guest demo mode', async () => {
+    window.history.replaceState(null, '', '/?auth=cancelled');
+    globalThis.fetch = async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url === '/api/auth/me') {
+        return jsonResponse(200, {
+          enabled: true,
+          authenticated: false,
+          status: 'guest',
+          login: null,
+          user: null,
+          savedReportCount: null,
+          sessionExpiresAt: null,
+          retention: { guestReportTtlDays: 7, accountReportTtlDays: 30, maxReportsPerSession: 20 },
+        });
+      }
+      if (url === '/api/health') {
+        return jsonResponse(200, { ok: true, service: 'repolens', status: 'alive', timestamp: '2026-12-24T12:00:00.000Z', uptimeSeconds: 10 });
+      }
+      if (url === '/api/ready') {
+        return jsonResponse(200, {
+          ok: true,
+          service: 'repolens',
+          status: 'ready',
+          timestamp: '2026-12-24T12:00:00.000Z',
+          database: { state: 'connected', readyState: 1, configured: true, message: 'Connected' },
+          note: 'Ready.',
+        });
+      }
+      if (url.startsWith('/api/reports?')) {
+        return jsonResponse(200, {
+          success: true,
+          data: { items: [], page: 1, limit: 12, total: 0, totalPages: 0 },
+          warnings: [],
+        });
+      }
+      return jsonResponse(404, { ok: false, success: false, error: { code: 'NOT_FOUND', message: 'Not found' } });
+    };
+
+    render(<App />);
+
+    await waitFor(() => {
+      assert.equal(window.location.search, '');
+      assert.ok(screen.getByText(/GitHub sign-in cancelled/i));
+      assert.ok(screen.getByRole('button', { name: /Open 7-File Sample Demo/i }));
+    });
   });
 });

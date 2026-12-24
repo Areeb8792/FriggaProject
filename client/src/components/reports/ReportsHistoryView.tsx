@@ -1,10 +1,11 @@
 import { FolderOpen, RefreshCw, Trash2 } from 'lucide-react';
-import type { ReportListResponseData, ReportSummary } from '../../../../shared/types';
+import type { AuthSessionResponse, ReportListResponseData, ReportSummary } from '../../../../shared/types';
 import type { WorkspaceErrorNotice } from '../../hooks/useRepoLensWorkspace';
 import { formatDuration, formatShortSha, formatTimestamp } from '../../utils/formatting';
 
 interface ReportsHistoryViewProps {
   reportsData: ReportListResponseData | null;
+  authSession: AuthSessionResponse | null;
   activeReportId: string | null;
   isLoading: boolean;
   error: WorkspaceErrorNotice | null;
@@ -17,6 +18,7 @@ interface ReportsHistoryViewProps {
 
 export function ReportsHistoryView({
   reportsData,
+  authSession,
   activeReportId,
   isLoading,
   error,
@@ -26,15 +28,24 @@ export function ReportsHistoryView({
   onDeleteReport,
   onReanalyzeReport,
 }: ReportsHistoryViewProps) {
+  const maxReports = authSession?.retention.maxReportsPerSession ?? 20;
+  const retentionDays = authSession?.authenticated
+    ? authSession.retention.accountReportTtlDays
+    : (authSession?.retention.guestReportTtlDays ?? 7);
+  const scopeLabel = authSession?.authenticated && authSession.user
+    ? `GitHub Account History (@${authSession.user.login})`
+    : 'Saved Guest Session Reports';
+
   return (
     <div className="spec-sheet">
       <div className="spec-sheet-header">
         <div>
           <span className="spec-eyebrow mono">REPORT HISTORY</span>
-          <h2 className="atlas-page-title">Saved Session Reports</h2>
+          <h2 className="atlas-page-title">{scopeLabel}</h2>
           <p className="muted" style={{ margin: '0.2rem 0 0' }}>
-            Guest and GitHub histories are separate (default limit: 20 reports,
-            7-day retention). Reanalyzing a GitHub report preserves the previous snapshot.
+            {authSession?.authenticated && authSession.user
+              ? `Synced to your GitHub account (limit: ${maxReports} reports, ${retentionDays}-day retention). Browser guest reports stay separate. Reanalyzing preserves the previous snapshot.`
+              : `Browser-scoped guest history (limit: ${maxReports} reports, ${retentionDays}-day retention). Guest and GitHub account histories stay separate; reanalyzing preserves the previous snapshot.`}
           </p>
         </div>
 

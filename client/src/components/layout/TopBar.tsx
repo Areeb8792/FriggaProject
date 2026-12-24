@@ -1,7 +1,8 @@
-import { AccountControl } from './AccountControl';
 import type { FormEvent } from 'react';
 import { GitBranch, Loader2, Play, RefreshCw, Sparkles, X } from 'lucide-react';
+import type { AuthSessionResponse } from '../../../../shared/types';
 import type { ServiceStatusSnapshot } from '../../api/status';
+import { AccountControl } from './AccountControl';
 
 interface TopBarProps {
   repoInput: string;
@@ -15,6 +16,15 @@ interface TopBarProps {
   statusSnapshot: ServiceStatusSnapshot | null;
   isCheckingStatus: boolean;
   onRefreshStatus: () => void;
+  authSession: AuthSessionResponse | null;
+  isCheckingAuth: boolean;
+  isRedirectingToGitHub: boolean;
+  isLoggingOut: boolean;
+  savedReportsTotal: number | null;
+  onStartGitHubSignIn: () => void;
+  onSignOut: () => void;
+  onRetryAuth: () => void;
+  onOpenReports: () => void;
 }
 
 export function TopBar({
@@ -29,6 +39,15 @@ export function TopBar({
   statusSnapshot,
   isCheckingStatus,
   onRefreshStatus,
+  authSession,
+  isCheckingAuth,
+  isRedirectingToGitHub,
+  isLoggingOut,
+  savedReportsTotal,
+  onStartGitHubSignIn,
+  onSignOut,
+  onRetryAuth,
+  onOpenReports,
 }: TopBarProps) {
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -100,7 +119,17 @@ export function TopBar({
       </form>
 
       <div className="topbar-controls">
-        <AccountControl />
+        <AccountControl
+          authSession={authSession}
+          isCheckingAuth={isCheckingAuth}
+          isRedirectingToGitHub={isRedirectingToGitHub}
+          isLoggingOut={isLoggingOut}
+          savedReportsTotal={savedReportsTotal}
+          onStartGitHubSignIn={onStartGitHubSignIn}
+          onSignOut={onSignOut}
+          onRetryAuth={onRetryAuth}
+          onOpenReports={onOpenReports}
+        />
         <span
           className={`header-indicator ${statusSnapshot ? (dbReady && apiOk ? 'header-indicator--ok' : 'header-indicator--warn') : ''}`}
           title="Runtime health indicator"

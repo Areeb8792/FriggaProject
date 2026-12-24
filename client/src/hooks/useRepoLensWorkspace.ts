@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
+  AuthSessionResponse,
   ImpactResult,
   ReportDetail,
   ReportListResponseData,
   ReportSummary,
 } from '../../../shared/types';
 import {
+  consumeAuthCallbackOutcome,
+  fetchAuthSession,
+  logoutAuthSession,
+} from '../api/auth';
+import {
+  ApiClientError,
   createReport,
   deleteReport,
   getReportById,
@@ -35,6 +42,14 @@ export interface WorkspaceErrorNotice {
   code?: string;
 }
 
+export interface WorkspaceAuthNotice {
+  tone: 'ok' | 'warn' | 'error';
+  title: string;
+  message: string;
+  showSignIn?: boolean;
+  showSignOutToGuest?: boolean;
+}
+
 function pickInitialFile(detail: ReportDetail): string | null {
   const nodes = detail.analysis.nodes;
   if (nodes.length === 0) return null;
@@ -52,6 +67,12 @@ function pickInitialFile(detail: ReportDetail): string | null {
 export function useRepoLensWorkspace() {
   const [statusSnapshot, setStatusSnapshot] = useState<ServiceStatusSnapshot | null>(null);
   const [isCheckingStatus, setIsCheckingStatus] = useState<boolean>(true);
+
+  const [authSession, setAuthSession] = useState<AuthSessionResponse | null>(null);
+  const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(true);
+  const [isRedirectingToGitHub, setIsRedirectingToGitHub] = useState<boolean>(false);
+  const [isLoggingOut, setIsLoggingOut] = useState<boolean>(false);
+  const [authNotice, setAuthNotice] = useState<WorkspaceAuthNotice | null>(null);
 
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('impact');
   const [mobilePane, setMobilePane] = useState<MobilePane>('workspace');
@@ -93,6 +114,145 @@ export function useRepoLensWorkspace() {
   const historyAbortRef = useRef<AbortController | null>(null);
   const historySeqRef = useRef<number>(0);
 
+  const authAbortRef = useRef<AbortController | null>(null);
+  const authSeqRef = useRef<number>(0);
+  const tabSyncIdRef = useRef<string>(Math.random().toString(36).slice(2));
+
+  const broadcastAuthSync = useCallback((reason: 'login' | 'logout') => {
+    const payload = JSON.stringify({
+      id: tabSyncIdRef.current,
+      reason,
+      at: Date.now(),
+    });
+    if (typeof window !== 'undefined' && 'BroadcastChannel' in window && typeof window.BroadcastChannel === 'function') {
+      try {
+        const channel = new window.BroadcastChannel('repolens-auth');
+        channel.postMessage(payload);
+        channel.close();
+      } catch {
+        // Ignore browser environments without transferable BroadcastChannel.
+      }
+    }
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem('repolens:auth-sync', payload);
+      } catch {
+        // Ignore private-browsing storage quota issues.
+      }
+    }
+  }, []);
+
+  const resetWorkspaceForIdentitySwitch = useCallback(() => {
+    analyzeAbortRef.current?.abort();
+    analyzeSeqRef.current += 1;
+    impactAbortRef.current?.abort();
+    impactSeqRef.current += 1;
+    historyAbortRef.current?.abort();
+    historySeqRef.current += 1;
+
+    setIsAnalyzing(false);
+    setAnalyzingLabel(null);
+    setValidationError(null);
+    setAnalysisError(null);
+    setReport(null);
+    setReportWarnings([]);
+    setSelectedFile(null);
+    setFileSearch('');
+    setImpact(null);
+    setIsLoadingImpact(false);
+    setImpactError(null);
+    setHighlightedImpactFile(null);
+    setSelectedCycleIndex(null);
+    setSelectedEdgeId(null);
+    setReportsData(null);
+    setReportsError(null);
+    setMutatingReportId(null);
+  }, []);
+
+  const loadAuthSession = useCallback(
+    async (signal?: AbortSignal, notifySignedIn = false): Promise<AuthSessionResponse | null> => {
+      authAbortRef.current?.abort();
+      const controller = new AbortController();
+      authAbortRef.current = controller;
+      const combinedSignal = signal
+        ? AbortSignal.any([signal, controller.signal])
+        : controller.signal;
+      const reqSeq = ++authSeqRef.current;
+
+      setIsCheckingAuth(true);
+      try {
+        const next = await fetchAuthSession(combinedSignal);
+        if (reqSeq !== authSeqRef.current || combinedSignal.aborted) {
+          return null;
+        }
+        setAuthSession(next);
+        if (notifySignedIn) {
+          if (next.authenticated && next.user) {
+            setAuthNotice({
+              tone: 'ok',
+              title: 'GitHub account connected',
+              message: `Signed in as @${next.user.login}. Your saved reports are now isolated to this GitHub account (${next.retention.accountReportTtlDays}-day retention).`,
+            });
+            broadcastAuthSync('login');
+          } else if (next.status === 'unavailable') {
+            setAuthNotice({
+              tone: 'warn',
+              title: 'Session verification unavailable',
+              message:
+                'Sign-in completed, but session storage is temporarily offline. Retry when MongoDB reconnects.',
+              showSignOutToGuest: true,
+            });
+          } else {
+            setAuthNotice({
+              tone: 'warn',
+              title: 'Sign-in could not be confirmed',
+              message:
+                'No active account session was found after redirect. Continuing in guest mode.',
+            });
+          }
+        }
+        return next;
+      } catch (error) {
+        if (isAbortError(error) || reqSeq !== authSeqRef.current || combinedSignal.aborted) {
+          return null;
+        }
+        return null;
+      } finally {
+        if (reqSeq === authSeqRef.current && !combinedSignal.aborted) {
+          setIsCheckingAuth(false);
+        }
+      }
+    },
+    [broadcastAuthSync],
+  );
+
+  const handleAuthApiError = useCallback(
+    (error: unknown) => {
+      if (!(error instanceof ApiClientError)) {
+        return;
+      }
+      if (error.code === 'SESSION_EXPIRED') {
+        void loadAuthSession();
+        setReportsData(null);
+        setAuthNotice({
+          tone: 'warn',
+          title: 'GitHub session expired',
+          message: error.message,
+          showSignIn: true,
+        });
+      } else if (error.code === 'ACCOUNT_UNAVAILABLE') {
+        void loadAuthSession();
+        setAuthNotice({
+          tone: 'warn',
+          title: 'Account verification unavailable',
+          message: error.message,
+          showSignOutToGuest: true,
+        });
+      }
+    },
+    [loadAuthSession],
+  );
+
   const loadStatus = useCallback(async (signal?: AbortSignal) => {
     setIsCheckingStatus(true);
     try {
@@ -123,25 +283,138 @@ export function useRepoLensWorkspace() {
       setReportsData(data);
     } catch (error) {
       if (isAbortError(error) || reqSeq !== historySeqRef.current) return;
+      handleAuthApiError(error);
       setReportsError(describeApiError(error));
     } finally {
       if (reqSeq === historySeqRef.current && !controller.signal.aborted) {
         setIsLoadingReports(false);
       }
     }
+  }, [handleAuthApiError]);
+
+  const startGitHubSignIn = useCallback(() => {
+    setIsRedirectingToGitHub(true);
+    setAuthNotice({
+      tone: 'ok',
+      title: 'Redirecting to GitHub',
+      message: 'Opening GitHub OAuth authorization. Guest reports remain separate in this browser.',
+    });
   }, []);
+
+  const signOut = useCallback(async () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+    resetWorkspaceForIdentitySwitch();
+    try {
+      await logoutAuthSession();
+      await loadAuthSession();
+      await refreshHistory(1);
+      broadcastAuthSync('logout');
+      setAuthNotice({
+        tone: 'ok',
+        title: 'Signed out',
+        message:
+          'Switched back to guest mode. Browser-scoped guest history remains separate from your GitHub account.',
+      });
+    } catch (error) {
+      if (!isAbortError(error)) {
+        setAuthNotice({
+          tone: 'error',
+          title: 'Sign-out failed',
+          message: describeApiError(error).message,
+        });
+      }
+    } finally {
+      setIsLoggingOut(false);
+    }
+  }, [broadcastAuthSync, isLoggingOut, loadAuthSession, refreshHistory, resetWorkspaceForIdentitySwitch]);
 
   useEffect(() => {
     const statusController = new AbortController();
+    const callbackOutcome = consumeAuthCallbackOutcome();
+
+    if (callbackOutcome === 'cancelled') {
+      setAuthNotice({
+        tone: 'warn',
+        title: 'GitHub sign-in cancelled',
+        message: 'Authorization was cancelled on GitHub. Continuing in guest mode.',
+      });
+    } else if (callbackOutcome === 'expired') {
+      setAuthNotice({
+        tone: 'warn',
+        title: 'Sign-in request expired',
+        message: 'Your GitHub authorization state expired before completion. Please try again.',
+        showSignIn: true,
+      });
+    } else if (callbackOutcome === 'failed') {
+      setAuthNotice({
+        tone: 'error',
+        title: 'GitHub sign-in failed',
+        message: 'GitHub sign-in could not be verified. Guest mode remains fully available.',
+      });
+    } else if (callbackOutcome === 'unavailable') {
+      setAuthNotice({
+        tone: 'warn',
+        title: 'GitHub sign-in unavailable',
+        message:
+          'Authentication or database storage was unavailable during callback. Guest mode remains available.',
+      });
+    }
+
+    void loadAuthSession(statusController.signal, callbackOutcome === 'success');
     void loadStatus(statusController.signal);
     void refreshHistory(1);
+
+    const handleCrossTabSync = (rawPayload: string | null) => {
+      if (!rawPayload) return;
+      try {
+        const parsed = JSON.parse(rawPayload) as { id?: string; reason?: string };
+        if (parsed.id === tabSyncIdRef.current) return;
+        resetWorkspaceForIdentitySwitch();
+        void loadAuthSession();
+        void refreshHistory(1);
+        setAuthNotice({
+          tone: 'warn',
+          title: parsed.reason === 'logout' ? 'Signed out in another tab' : 'Signed in via another tab',
+          message:
+            parsed.reason === 'logout'
+              ? 'Active session returned to guest mode in this tab.'
+              : 'Synced active GitHub account identity in this tab.',
+        });
+      } catch {
+        // Ignore malformed storage events.
+      }
+    };
+
+    let channel: BroadcastChannel | null = null;
+    if (typeof window !== 'undefined' && 'BroadcastChannel' in window && typeof window.BroadcastChannel === 'function') {
+      try {
+        channel = new window.BroadcastChannel('repolens-auth');
+        channel.onmessage = (event) => {
+          handleCrossTabSync(typeof event.data === 'string' ? event.data : null);
+        };
+      } catch {
+        channel = null;
+      }
+    }
+
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === 'repolens:auth-sync') {
+        handleCrossTabSync(event.newValue);
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+
     return () => {
+      window.removeEventListener('storage', handleStorage);
+      channel?.close();
       statusController.abort();
+      authAbortRef.current?.abort();
       analyzeAbortRef.current?.abort();
       impactAbortRef.current?.abort();
       historyAbortRef.current?.abort();
     };
-  }, [loadStatus, refreshHistory]);
+  }, [loadAuthSession, loadStatus, refreshHistory, resetWorkspaceForIdentitySwitch]);
 
   const applyLoadedReport = useCallback(
     (nextReport: ReportDetail, warnings: string[], preferredTab?: WorkspaceTab) => {
@@ -205,6 +478,7 @@ export function useRepoLensWorkspace() {
       })
       .catch((error) => {
         if (isAbortError(error) || reqSeq !== impactSeqRef.current) return;
+        handleAuthApiError(error);
         setImpact(null);
         setImpactError(describeApiError(error).message);
       })
@@ -215,7 +489,7 @@ export function useRepoLensWorkspace() {
       });
 
     return () => controller.abort();
-  }, [report, selectedFile]);
+  }, [handleAuthApiError, report, selectedFile]);
 
   const cancelOngoingAnalysis = useCallback(() => {
     analyzeAbortRef.current?.abort();
@@ -244,6 +518,7 @@ export function useRepoLensWorkspace() {
       }
     } catch (error) {
       if (isAbortError(error) || reqSeq !== analyzeSeqRef.current) return;
+      handleAuthApiError(error);
       setAnalysisError(describeApiError(error));
     } finally {
       if (reqSeq === analyzeSeqRef.current && !controller.signal.aborted) {
@@ -251,7 +526,7 @@ export function useRepoLensWorkspace() {
         setAnalyzingLabel(null);
       }
     }
-  }, [applyLoadedReport, refreshHistory]);
+  }, [applyLoadedReport, handleAuthApiError, refreshHistory]);
 
   const runGitHubAnalysis = useCallback(
     async (rawInput?: string) => {
@@ -284,6 +559,7 @@ export function useRepoLensWorkspace() {
         }
       } catch (error) {
         if (isAbortError(error) || reqSeq !== analyzeSeqRef.current) return;
+        handleAuthApiError(error);
         setAnalysisError(describeApiError(error));
       } finally {
         if (reqSeq === analyzeSeqRef.current && !controller.signal.aborted) {
@@ -292,7 +568,7 @@ export function useRepoLensWorkspace() {
         }
       }
     },
-    [applyLoadedReport, refreshHistory, repoInput],
+    [applyLoadedReport, handleAuthApiError, refreshHistory, repoInput],
   );
 
   const openSavedReport = useCallback(
@@ -314,6 +590,7 @@ export function useRepoLensWorkspace() {
         setMobilePane('workspace');
       } catch (error) {
         if (isAbortError(error) || reqSeq !== analyzeSeqRef.current) return;
+        handleAuthApiError(error);
         setAnalysisError(describeApiError(error));
       } finally {
         if (reqSeq === analyzeSeqRef.current && !controller.signal.aborted) {
@@ -322,7 +599,7 @@ export function useRepoLensWorkspace() {
         }
       }
     },
-    [applyLoadedReport],
+    [applyLoadedReport, handleAuthApiError],
   );
 
   const handleDeleteReport = useCallback(
@@ -346,13 +623,14 @@ export function useRepoLensWorkspace() {
         }
       } catch (error) {
         if (!isAbortError(error)) {
+          handleAuthApiError(error);
           setReportsError(describeApiError(error));
         }
       } finally {
         setMutatingReportId(null);
       }
     },
-    [refreshHistory, report?.id, reportsData?.page],
+    [handleAuthApiError, refreshHistory, report?.id, reportsData?.page],
   );
 
   const handleReanalyzeReport = useCallback(
@@ -376,6 +654,7 @@ export function useRepoLensWorkspace() {
         }
       } catch (error) {
         if (!isAbortError(error) && reqSeq === analyzeSeqRef.current) {
+          handleAuthApiError(error);
           setAnalysisError(describeApiError(error));
         }
       } finally {
@@ -386,7 +665,7 @@ export function useRepoLensWorkspace() {
         }
       }
     },
-    [applyLoadedReport, refreshHistory],
+    [applyLoadedReport, handleAuthApiError, refreshHistory],
   );
 
   const selectFile = useCallback((filePath: string | null) => {
@@ -423,6 +702,15 @@ export function useRepoLensWorkspace() {
     statusSnapshot,
     isCheckingStatus,
     loadStatus,
+    authSession,
+    isCheckingAuth,
+    isRedirectingToGitHub,
+    isLoggingOut,
+    authNotice,
+    setAuthNotice,
+    loadAuthSession,
+    startGitHubSignIn,
+    signOut,
     activeTab,
     setActiveTab,
     mobilePane,
