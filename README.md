@@ -12,36 +12,45 @@ Every dependency, circular dependency witness, and change-impact path in RepoLen
 
 1. **Public GitHub Analysis & Built-in Sample**: Submit `https://github.com/owner/repository` (or `owner/repository`) pinned to the default branch commit SHA, or launch the built-in 7-module demonstration (`repolens/sample-checkout`).
 2. **Searchable File Explorer**: Browse analyzed files in a deterministic POSIX hierarchy with live path filtering (preserving selection awareness), parse-error indicators, and circular-dependency badges.
-3. **Interactive Dependency Graph**: Explore importer-to-imported directed graphs laid out deterministically via Dagre + React Flow (`zoom`, `pan`, `fit/reset`, `All Files`, `1-Hop Neighborhood`, `Reverse Impact`, `Cycles`, density label hiding, overhead cycle return arcs, and an accessible dependency table toggle).
-4. **Reverse-BFS Change Impact**: Inspect direct (1-hop) and indirect (2+ hops) importers with shortest explanation paths and line/column evidence, excluding the selected file itself.
-5. **Circular Dependency Inspector**: Detect real closed directed cycle paths via Tarjan's SCC algorithm + canonical bounded DFS, highlighted in amber.
-6. **Diagnostics Workspace**: Separates unresolved imports, ambiguous casing matches, shadowed resolution candidates, dynamic/CommonJS forms, parse failures, and root-escape/alias warnings from ordinary external packages.
-7. **Session-Scoped Report History**: Persist, reopen, delete, and reanalyze repository reports in MongoDB scoped to an `HttpOnly`, `SameSite=Lax` anonymous browser session cookie (capped at 20 reports per session with 7-day TTL), while keeping the built-in sample functional even when MongoDB is disconnected.
+3. **Interactive Topology & Radial Impact Atlas**: Toggle seamlessly between directed Dagre topology (`Topology`) and a concentric reverse-dependency map (`Impact Atlas`) using rectangular module cards, dynamic BFS ring radii (`1 HOP`, `2 HOPS`, ...), collision-free circular barycenter ordering, direct/cycle steel-and-copper edge encoding, border-clipped arrows, an isolated-modules bay, and an accessible dependency table.
+4. **Reverse-BFS Change Impact**: Inspect direct (1-hop) and indirect (2+ hops) importers in the hairline-divided `Impact Inspector` and collapsible shortest-path evidence drawer, excluding the selected file itself.
+5. **Circular Dependency Inspector**: Detect real closed directed cycle paths via Tarjan's SCC algorithm + canonical bounded DFS, highlighted in copper-orange.
+6. **Diagnostics Workspace**: Separates unresolved imports, ambiguous casing matches, shadowed resolution candidates, dynamic/CommonJS forms, parse failures, and root-escape/alias warnings from ordinary external packages in a clean technical inspection table.
+7. **Session-Scoped Report History & Live Status Bar**: Persist, reopen, delete, and reanalyze repository reports in MongoDB scoped to an `HttpOnly`, `SameSite=Lax` anonymous browser session cookie (capped at 20 reports per session with 7-day TTL), accompanied by a persistent bottom telemetry bar displaying real-time parser, API, database, and coverage status.
 
 ---
 
-## Screenshots
+## Screenshots (Architecture Atlas — Paper Edition)
 
-### Repository Overview (7-File Sample)
+### Impact Atlas (`pricing.ts` Selected — 3 Direct, 2 Indirect, `tax.ts` Cycle, `help.ts` Isolated)
+![RepoLens Impact Atlas](docs/screenshots/impact-atlas.png)
+
+### Interactive Dependency Topology (`pricing.ts <-> tax.ts` Copper Return Arc)
+![RepoLens Dependency Topology](docs/screenshots/dependency-graph.png)
+
+### Architectural Specification Overview (7-File Sample)
 ![RepoLens Repository Overview](docs/screenshots/overview.png)
 
-### Interactive Dependency Graph (`pricing.ts` Selected & Cycle Highlighted)
-![RepoLens Dependency Graph](docs/screenshots/dependency-graph.png)
-
-### Change Impact Analysis (`pricing.ts` -> 3 Direct, 2 Indirect, Shortest Paths)
-![RepoLens Change Impact Analysis](docs/screenshots/change-impact.png)
-
-### Circular Dependency Witness (`pricing.ts <-> tax.ts`)
+### Circular Dependency Witness (`pricing.ts -> tax.ts -> pricing.ts`)
 ![RepoLens Circular Dependencies](docs/screenshots/circular-dependencies.png)
 
-### Live GitHub Repository Analysis (`Areeb8792/Alg-eCom` Partial Subset)
-![RepoLens Live GitHub Analysis](docs/screenshots/github-analysis.png)
+### Diagnostics Inspection Table
+![RepoLens Diagnostics](docs/screenshots/diagnostics.png)
+
+### Session Report History
+![RepoLens Report History](docs/screenshots/history.png)
+
+### Saved Partial GitHub Report (`Areeb8792/Alg-eCom` — 30 of 78 Files)
+![RepoLens GitHub Analysis](docs/screenshots/github-analysis.png)
+
+### Responsive Mobile Workspace (`390×844`)
+![RepoLens Mobile Workspace](docs/screenshots/mobile.png)
 
 ---
 
 ## Technology Stack & Architecture
 
-- **Frontend**: React 19, TypeScript, Vite, `@xyflow/react`, `@dagrejs/dagre`, `lucide-react`
+- **Frontend**: React 19, TypeScript, Vite, `@xyflow/react`, `@dagrejs/dagre`, `lucide-react`, bundled local `@fontsource/ibm-plex-sans` & `@fontsource/jetbrains-mono`
 - **Backend**: Node.js 24 LTS, Express 5, Zod 4, Helmet, Mongoose 9
 - **Database**: MongoDB 7 (rootless Podman or Docker Compose)
 - **Analysis Engine**: Pure in-memory TypeScript 5.8 compiler API (`analysis/`) decoupled from HTTP, MongoDB, GitHub, and React
@@ -139,7 +148,7 @@ docker compose up --build
 
 ```bash
 npm run typecheck                       # TypeScript checks (server, analysis, shared, React client, tests)
-REQUIRE_MONGO_TESTS=1 npm test          # Full 70-test suite across 9 suites (requires reachable MongoDB)
+REQUIRE_MONGO_TESTS=1 npm test          # Full 72-test suite across 9 suites (requires reachable MongoDB)
 npm run test:client                     # Frontend utility & JSDOM React workspace component tests
 npm audit --omit=dev --audit-level=high # Production dependency vulnerability audit
 ```

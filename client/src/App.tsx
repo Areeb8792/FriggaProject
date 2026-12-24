@@ -5,6 +5,7 @@ import { FileExplorer } from './components/explorer/FileExplorer';
 import { DependencyGraphView } from './components/graph/DependencyGraphView';
 import { ImpactView } from './components/impact/ImpactView';
 import { SelectedFileInspector } from './components/layout/SelectedFileInspector';
+import { StatusBar } from './components/layout/StatusBar';
 import { SubNav } from './components/layout/SubNav';
 import { TopBar } from './components/layout/TopBar';
 import { ReportsHistoryView } from './components/reports/ReportsHistoryView';
@@ -53,7 +54,10 @@ export function App() {
         return (
           <OverviewView
             report={report}
-            onOpenDependencies={() => ws.setActiveTab('dependencies')}
+            onOpenDependencies={() => {
+              ws.setGraphLayoutMode('topology');
+              ws.setActiveTab('dependencies');
+            }}
             onOpenDiagnostics={() => ws.setActiveTab('diagnostics')}
           />
         );
@@ -70,12 +74,14 @@ export function App() {
             highlightedImpactFile={ws.highlightedImpactFile}
             selectedCycleIndex={ws.selectedCycleIndex}
             filterMode={ws.graphFilterMode}
+            layoutMode={ws.graphLayoutMode}
             showAllEdgeLabels={ws.showAllEdgeLabels}
             onSelectFile={(filePath) => {
               ws.selectFile(filePath);
             }}
             onSelectEdge={(edgeId) => ws.setSelectedEdgeId(edgeId)}
             onFilterModeChange={(mode) => ws.setGraphFilterMode(mode)}
+            onLayoutModeChange={(mode) => ws.setGraphLayoutMode(mode)}
             onToggleShowAllLabels={() => ws.setShowAllEdgeLabels((prev) => !prev)}
             onClearHighlights={() => {
               ws.setHighlightedImpactFile(null);
@@ -88,16 +94,32 @@ export function App() {
       case 'impact':
         return (
           <ImpactView
+            reportId={report.id}
+            analysis={report.analysis}
+            coverageComplete={report.coverage.complete}
             selectedFile={ws.selectedFile}
+            selectedEdgeId={ws.selectedEdgeId}
             impact={ws.impact}
             isLoading={ws.isLoadingImpact}
             error={ws.impactError}
             highlightedImpactFile={ws.highlightedImpactFile}
+            selectedCycleIndex={ws.selectedCycleIndex}
+            filterMode={ws.graphFilterMode}
+            layoutMode={ws.graphLayoutMode}
+            showAllEdgeLabels={ws.showAllEdgeLabels}
+            onSelectEdge={(edgeId) => ws.setSelectedEdgeId(edgeId)}
+            onFilterModeChange={(mode) => ws.setGraphFilterMode(mode)}
+            onLayoutModeChange={(mode) => ws.setGraphLayoutMode(mode)}
+            onToggleShowAllLabels={() => ws.setShowAllEdgeLabels((prev) => !prev)}
+            onClearHighlights={() => {
+              ws.setHighlightedImpactFile(null);
+              ws.setSelectedCycleIndex(null);
+              ws.setSelectedEdgeId(null);
+            }}
             onHighlightImpactFile={(filePath) => ws.setHighlightedImpactFile(filePath)}
             onInspectInGraph={(filePath) => {
               ws.setHighlightedImpactFile(filePath);
               ws.setSelectedCycleIndex(null);
-              ws.setActiveTab('dependencies');
             }}
             onSelectTargetFile={(filePath) => ws.selectFile(filePath)}
           />
@@ -113,6 +135,7 @@ export function App() {
               ws.setSelectedCycleIndex(index);
               ws.setHighlightedImpactFile(null);
               ws.setGraphFilterMode('cycles');
+              ws.setGraphLayoutMode('topology');
               ws.setActiveTab('dependencies');
             }}
           />
@@ -125,7 +148,7 @@ export function App() {
             coverage={report.coverage}
             onSelectFile={(filePath) => {
               ws.selectFile(filePath);
-              ws.setActiveTab('dependencies');
+              ws.setActiveTab('impact');
             }}
           />
         );
@@ -157,7 +180,14 @@ export function App() {
 
       <SubNav
         activeTab={ws.activeTab}
-        onSelectTab={ws.setActiveTab}
+        onSelectTab={(tab) => {
+          if (tab === 'dependencies') {
+            ws.setGraphLayoutMode('topology');
+          } else if (tab === 'impact') {
+            ws.setGraphLayoutMode('atlas');
+          }
+          ws.setActiveTab(tab);
+        }}
         mobilePane={ws.mobilePane}
         onSelectMobilePane={ws.setMobilePane}
         report={report}
@@ -173,10 +203,10 @@ export function App() {
           {ws.isAnalyzing && (
             <div className="banner banner--loading" role="status" aria-live="polite">
               <div className="banner-content">
-                <Loader2 size={15} className="spinner" aria-hidden="true" />
+                <Loader2 size={14} className="spinner" aria-hidden="true" />
                 <span>
                   Analyzing <strong>{ws.analyzingLabel ?? 'repository'}</strong> via static AST
-                  parser… Previous results remain visible until the new report completes.
+                  parser… Previous results remain visible until completion.
                 </span>
               </div>
               <button type="button" className="btn btn--sm" onClick={ws.cancelOngoingAnalysis}>
@@ -188,7 +218,7 @@ export function App() {
           {ws.validationError && (
             <div className="banner banner--error" role="alert">
               <div className="banner-content">
-                <AlertTriangle size={15} aria-hidden="true" />
+                <AlertTriangle size={14} aria-hidden="true" />
                 <span>{ws.validationError}</span>
               </div>
               <button
@@ -205,7 +235,7 @@ export function App() {
           {ws.analysisError && (
             <div className="banner banner--error" role="alert">
               <div className="banner-content">
-                <AlertTriangle size={15} aria-hidden="true" />
+                <AlertTriangle size={14} aria-hidden="true" />
                 <span>
                   <strong>
                     {ws.analysisError.title}
@@ -228,7 +258,7 @@ export function App() {
           {report && !report.saved && (
             <div className="banner banner--warn" role="status">
               <div className="banner-content">
-                <AlertTriangle size={15} aria-hidden="true" />
+                <AlertTriangle size={14} aria-hidden="true" />
                 <span>
                   <strong>Unsaved transient report:</strong> MongoDB persistence is unavailable, so
                   this analysis is not saved to session history.
@@ -243,7 +273,7 @@ export function App() {
           {report && !report.coverage.complete && (
             <div className="banner banner--warn" role="status">
               <div className="banner-content">
-                <AlertTriangle size={15} aria-hidden="true" />
+                <AlertTriangle size={14} aria-hidden="true" />
                 <span>
                   {ws.reportWarnings[0] ??
                     report.coverage.partialReason ??
@@ -280,15 +310,28 @@ export function App() {
           impactError={ws.impactError}
           onSelectFile={(filePath) => ws.selectFile(filePath)}
           onOpenTab={(tab) => {
+            if (tab === 'dependencies') {
+              ws.setGraphLayoutMode('topology');
+            } else if (tab === 'impact') {
+              ws.setGraphLayoutMode('atlas');
+            }
             ws.setActiveTab(tab);
             ws.setMobilePane('workspace');
           }}
           onHighlightImpactPath={(filePath) => {
             ws.setHighlightedImpactFile(filePath);
             ws.setSelectedCycleIndex(null);
+            ws.setActiveTab('impact');
           }}
         />
       </div>
+
+      <StatusBar
+        statusSnapshot={ws.statusSnapshot}
+        report={report}
+        isAnalyzing={ws.isAnalyzing}
+        analyzingLabel={ws.analyzingLabel}
+      />
     </div>
   );
 }

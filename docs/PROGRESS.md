@@ -28,16 +28,20 @@
   - **Docker Compose End-to-End Stack**: Executed full `docker compose up -d --build --wait` against rootless Podman socket; verified healthy `mongo:7` + `repolens` containers, persistent report survival across `docker compose restart repolens`, honest `503` + `sample-transient` offline fallback when stopping `mongo`, and clean automatic recovery (`200 /api/ready` + `201` save) after restarting `mongo`.
   - **Clean Install & CI Syntax**: Verified clean-copy installation (`npm ci`, `npm run typecheck`, `npm run build`) in an isolated temp directory and validated `.github/workflows/ci.yml` YAML syntax.
   - **Public README & Screenshots**: Captured, visually inspected, and committed 5 genuine UI screenshots under `docs/screenshots/` (`overview.png`, `dependency-graph.png`, `change-impact.png`, `circular-dependencies.png`, `github-analysis.png`) and replaced all local machine `file://` URLs in repository Markdown docs with repo-relative links.
-  - **Code0 & Git Readiness**: Verified Activities 1–2 preserved cleanly and prioritized Activities 3, 6, and 7 in `docs/CODE0_ACTIVITIES.md`; verified `0` hardcoded secrets and clean deliverable files awaiting candidate Git author identity and final push.
+  - **Code0 & Git Readiness**: Verified Activities 1–3 preserved cleanly in `docs/CODE0_ACTIVITIES.md` and published initial project milestones to `https://github.com/Areeb8792/FriggaProject` (`main`, green GitHub Actions CI run `51634359425` with `70/70` tests & `0` skipped under strict MongoDB).
+- **Architecture Atlas — Paper Edition UI Redesign (Branch `feat/architecture-atlas-ui`)**: Completed and verified:
+  - **Design & Typography**: Implemented the warm architectural-paper palette (`#F1F0E8`, Prussian blue `#243D4C`, steel blue `#577B8D`, copper cycle accent `#B46B37`), full-viewport 3-column workbench with Prussian-blue bottom `StatusBar`, and bundled local `@fontsource/ibm-plex-sans` + `@fontsource/jetbrains-mono` font weights with strict `'self'` CSP preserved.
+  - **Radial Impact Atlas & Graph Polish**: Added deterministic concentric `buildImpactAtlasGraph()` layout in `client/src/utils/graphTransform.ts`, border-clipped `AtlasEdge` vectors + bidirectional copper cycle arcs, `<ViewportPortal>` ring annotations (`1 HOP`, `2 HOPS`, ...), simultaneous cycle + direct-importer indicators on `tax.ts`, isolated-modules bay, and `getViewportForBounds` deterministic resize auto-fitting across `1920x1080`, `1366x768`, `1024x768`, and `390x844` mobile.
+  - **Redesigned Workspace Views & Browser Verification**: Unified `Overview`, `Topology`, `Impact`, `Cycles`, `Diagnostics`, `History`, `FileExplorer`, and hairline `SelectedFileInspector`; verified `72/72` tests across `9` suites (`0` skipped), `0` npm audit vulnerabilities, and `0` console/CSP/overflow errors in live Chromium captures (`docs/screenshots/*.png`).
 
 ## Verification Snapshot
 - **Node.js / npm**: `v24.24.0` / `11.21.3`
 - **MongoDB (`repolens-mongo`)**: Running via rootless Podman (`127.0.0.1:27017`)
 - **Typecheck**: `npm run typecheck` (`server`, `tests`, `client`, `client-tests`) — passed
-- **Tests**: `REQUIRE_MONGO_TESTS=1 npm test` — `70/70` passed (`9` suites, `0` failed, `0` skipped)
+- **Tests**: `REQUIRE_MONGO_TESTS=1 npm test` — `72/72` passed (`9` suites, `0` failed, `0` skipped)
 - **Production build**: `npm run build` — passed (`dist/server/` + `dist/client/`)
 - **Security audit**: `npm audit --omit=dev --audit-level=high` & `npm audit` — `0` vulnerabilities
 
 ## Remaining Candidate Actions
-- **Git & Submission**: Configure Git `user.name` / `user.email`, commit changes cleanly, and push to `https://github.com/Areeb8792/FriggaProject.git`.
-- **Code0 Assessment**: Complete at least one additional genuine CodeZero VS Code activity (`docs/CODE0_ACTIVITIES.md`).
+- **Branch Merge & Push**: Review `feat/architecture-atlas-ui` changes and authorize merge/push to `main` on `https://github.com/Areeb8792/FriggaProject.git`.
+- **Code0 Assessment**: Optional follow-up CodeZero sessions remain queued in `docs/CODE0_ACTIVITIES.md` (Activities 4–7).

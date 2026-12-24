@@ -16,7 +16,7 @@ import {
 } from '../api/reports';
 import { fetchServiceStatus, type ServiceStatusSnapshot } from '../api/status';
 import { describeApiError } from '../utils/formatting';
-import type { GraphFilterMode } from '../utils/graphTransform';
+import type { GraphFilterMode, GraphLayoutMode } from '../utils/graphTransform';
 import { validateGitHubRepositoryInput } from '../utils/repoValidation';
 
 export type WorkspaceTab =
@@ -53,7 +53,7 @@ export function useRepoLensWorkspace() {
   const [statusSnapshot, setStatusSnapshot] = useState<ServiceStatusSnapshot | null>(null);
   const [isCheckingStatus, setIsCheckingStatus] = useState<boolean>(true);
 
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>('dependencies');
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>('impact');
   const [mobilePane, setMobilePane] = useState<MobilePane>('workspace');
 
   const [repoInput, setRepoInput] = useState<string>('');
@@ -76,6 +76,7 @@ export function useRepoLensWorkspace() {
   const [selectedCycleIndex, setSelectedCycleIndex] = useState<number | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [graphFilterMode, setGraphFilterMode] = useState<GraphFilterMode>('all');
+  const [graphLayoutMode, setGraphLayoutMode] = useState<GraphLayoutMode>('atlas');
   const [showAllEdgeLabels, setShowAllEdgeLabels] = useState<boolean>(false);
 
   const [reportsData, setReportsData] = useState<ReportListResponseData | null>(null);
@@ -152,7 +153,7 @@ export function useRepoLensWorkspace() {
       setReportWarnings(warnings);
       setAnalysisError(null);
       setValidationError(null);
-      setSelectedCycleIndex(nextReport.analysis.cycles.length > 0 ? 0 : null);
+      setSelectedCycleIndex(null);
       setSelectedEdgeId(null);
       setHighlightedImpactFile(null);
       setImpact(null);
@@ -165,7 +166,7 @@ export function useRepoLensWorkspace() {
       if (preferredTab) {
         setActiveTab(preferredTab);
       } else if (activeTab === 'reports') {
-        setActiveTab('dependencies');
+        setActiveTab('impact');
       }
     },
     [activeTab],
@@ -309,7 +310,7 @@ export function useRepoLensWorkspace() {
       try {
         const { detail, warnings } = await getReportById(reportId, controller.signal);
         if (reqSeq !== analyzeSeqRef.current || controller.signal.aborted) return;
-        applyLoadedReport(detail, warnings, 'dependencies');
+        applyLoadedReport(detail, warnings, 'impact');
         setMobilePane('workspace');
       } catch (error) {
         if (isAbortError(error) || reqSeq !== analyzeSeqRef.current) return;
@@ -369,7 +370,7 @@ export function useRepoLensWorkspace() {
       try {
         const { detail, warnings } = await reanalyzeReport(reportId, controller.signal);
         if (reqSeq !== analyzeSeqRef.current || controller.signal.aborted) return;
-        applyLoadedReport(detail, warnings, 'dependencies');
+        applyLoadedReport(detail, warnings, 'impact');
         if (detail.saved) {
           void refreshHistory(1);
         }
@@ -452,6 +453,8 @@ export function useRepoLensWorkspace() {
     setSelectedEdgeId,
     graphFilterMode,
     setGraphFilterMode,
+    graphLayoutMode,
+    setGraphLayoutMode,
     showAllEdgeLabels,
     setShowAllEdgeLabels,
     reportsData,

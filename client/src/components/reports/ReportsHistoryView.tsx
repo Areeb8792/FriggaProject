@@ -1,4 +1,4 @@
-import { FolderOpen, GitCommit, RefreshCw, Trash2 } from 'lucide-react';
+import { FolderOpen, RefreshCw, Trash2 } from 'lucide-react';
 import type { ReportListResponseData, ReportSummary } from '../../../../shared/types';
 import type { WorkspaceErrorNotice } from '../../hooks/useRepoLensWorkspace';
 import { formatDuration, formatShortSha, formatTimestamp } from '../../utils/formatting';
@@ -27,41 +27,30 @@ export function ReportsHistoryView({
   onReanalyzeReport,
 }: ReportsHistoryViewProps) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-      <div className="subcard">
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: '0.5rem',
-            flexWrap: 'wrap',
-          }}
-        >
-          <div>
-            <h3 className="subcard-title" style={{ marginBottom: '0.2rem' }}>
-              Saved Session Reports
-            </h3>
-            <p className="muted" style={{ margin: 0 }}>
-              Reports are isolated to your browser&apos;s anonymous HttpOnly session cookie (max
-              20 reports, 7-day retention). Reanalyzing a GitHub report preserves its original
-              snapshot.
-            </p>
-          </div>
-          <button
-            type="button"
-            className="btn btn--sm"
-            onClick={() => onRefresh(reportsData?.page ?? 1)}
-            disabled={isLoading}
-          >
-            <RefreshCw size={12} className={isLoading ? 'spinner' : ''} aria-hidden="true" />
-            <span>Refresh History</span>
-          </button>
+    <div className="spec-sheet">
+      <div className="spec-sheet-header">
+        <div>
+          <span className="spec-eyebrow mono">SESSION PERSISTENCE LEDGER</span>
+          <h2 className="atlas-page-title">Saved Session Reports</h2>
+          <p className="muted" style={{ margin: '0.2rem 0 0' }}>
+            Isolated per anonymous browser <code>HttpOnly</code> session cookie (max 20 reports,
+            7-day retention). Reanalyzing a GitHub report preserves the previous snapshot.
+          </p>
         </div>
+
+        <button
+          type="button"
+          className="btn btn--sm"
+          onClick={() => onRefresh(reportsData?.page ?? 1)}
+          disabled={isLoading}
+        >
+          <RefreshCw size={12} className={isLoading ? 'spinner' : ''} aria-hidden="true" />
+          <span>Refresh History</span>
+        </button>
       </div>
 
       {error && (
-        <div className="banner banner--error" role="alert">
+        <div className="atlas-notice atlas-notice--danger" role="alert">
           <div>
             <strong>{error.title}:</strong> {error.message}
           </div>
@@ -72,27 +61,25 @@ export function ReportsHistoryView({
       )}
 
       {!error && isLoading && !reportsData && (
-        <div className="banner banner--loading">Loading saved session reports…</div>
+        <div className="atlas-notice">Loading saved session reports…</div>
       )}
 
       {!error && reportsData && reportsData.items.length === 0 && (
-        <div className="subcard">
-          <p className="muted" style={{ margin: 0 }}>
-            No saved reports exist in this session yet. Analyze a GitHub repository or save the
-            7-file demo to build your history.
-          </p>
-        </div>
+        <p className="muted" style={{ margin: 0 }}>
+          No saved reports exist in this session yet. Analyze a GitHub repository or load the
+          7-file sample to record history.
+        </p>
       )}
 
       {reportsData && reportsData.items.length > 0 && (
-        <div className="subcard">
+        <>
           <div className="table-wrap">
             <table className="data-table">
               <thead>
                 <tr>
                   <th>Repository</th>
                   <th>Commit</th>
-                  <th>Graph / Coverage</th>
+                  <th>Topology / Coverage</th>
                   <th>Analyzed</th>
                   <th>Actions</th>
                 </tr>
@@ -107,30 +94,25 @@ export function ReportsHistoryView({
                         <div className="mono" style={{ fontWeight: 600 }}>
                           {item.repositoryFullName}
                         </div>
-                        <div style={{ display: 'flex', gap: '0.35rem', marginTop: '0.25rem' }}>
-                          <span className={`pill ${item.source === 'github' ? 'pill--accent' : 'pill--ok'}`}>
-                            {item.source}
-                          </span>
-                          {isCurrent && <span className="pill pill--accent">Active</span>}
+                        <div className="history-meta-tags mono">
+                          <span>{item.source}</span>
+                          {isCurrent && <span className="active-tag">active</span>}
                         </div>
                       </td>
-                      <td className="mono">
-                        <GitCommit size={12} style={{ marginRight: '0.25rem' }} aria-hidden="true" />
-                        {formatShortSha(item.commitSha)}
-                      </td>
+                      <td className="mono">{formatShortSha(item.commitSha)}</td>
                       <td>
-                        <div>
+                        <div className="mono" style={{ fontSize: '0.76rem' }}>
                           {item.fileCount} files · {item.edgeCount} edges · {item.cycleCount} cycles
                         </div>
-                        <div className="muted" style={{ fontSize: '0.73rem' }}>
+                        <div className="muted" style={{ fontSize: '0.72rem' }}>
                           {item.coverageComplete
                             ? 'Complete coverage'
                             : `Partial (${item.analyzedFiles}/${item.supportedSourceFiles})`}
                         </div>
                       </td>
                       <td>
-                        <div>{formatTimestamp(item.analyzedAt)}</div>
-                        <div className="muted" style={{ fontSize: '0.73rem' }}>
+                        <div style={{ fontSize: '0.78rem' }}>{formatTimestamp(item.analyzedAt)}</div>
+                        <div className="mono muted" style={{ fontSize: '0.72rem' }}>
                           {formatDuration(item.analysisDurationMs)}
                         </div>
                       </td>
@@ -176,14 +158,7 @@ export function ReportsHistoryView({
           </div>
 
           {reportsData.totalPages > 1 && (
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginTop: '0.75rem',
-              }}
-            >
+            <div className="history-pagination">
               <span className="muted">
                 Page {reportsData.page} of {reportsData.totalPages} ({reportsData.total} reports)
               </span>
@@ -207,7 +182,7 @@ export function ReportsHistoryView({
               </div>
             </div>
           )}
-        </div>
+        </>
       )}
     </div>
   );

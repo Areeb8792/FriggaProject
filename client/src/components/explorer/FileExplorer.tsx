@@ -2,7 +2,6 @@ import {
   AlertCircle,
   ChevronDown,
   ChevronRight,
-  FileCode2,
   Folder,
   FolderOpen,
   RefreshCw,
@@ -16,7 +15,6 @@ import {
   collectFolderIds,
   type FileTreeItem,
 } from '../../utils/fileTree';
-import { formatLanguageShort } from '../../utils/formatting';
 
 interface FileExplorerProps {
   nodes: readonly AnalyzedFileNode[];
@@ -43,7 +41,6 @@ export function FileExplorer({
   const allFolderIds = useMemo(() => collectFolderIds(items), [items]);
   const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(new Set());
 
-  // Clear collapsed folders when dataset changes so small/new repos open cleanly.
   useEffect(() => {
     setCollapsedFolders(new Set());
   }, [nodes]);
@@ -77,18 +74,18 @@ export function FileExplorer({
           <li key={item.id}>
             <button
               type="button"
-              className="tree-row"
+              className="tree-row tree-row--folder"
               onClick={() => toggleFolder(item.id)}
               aria-expanded={isExpanded}
             >
-              {isExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+              {isExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
               {isExpanded ? (
-                <FolderOpen size={14} color="#8B7CF6" aria-hidden="true" />
+                <FolderOpen size={13} className="tree-folder-icon" aria-hidden="true" />
               ) : (
-                <Folder size={14} color="#9CA6B9" aria-hidden="true" />
+                <Folder size={13} className="tree-folder-icon" aria-hidden="true" />
               )}
               <span className="tree-name tree-folder-name">{item.name}</span>
-              <span className="lang-tag">{item.fileCount}</span>
+              <span className="tree-count mono">{item.fileCount}</span>
             </button>
             {isExpanded && item.children.length > 0 && (
               <ul className="tree-list">{renderItems(item.children)}</ul>
@@ -107,25 +104,25 @@ export function FileExplorer({
             title={item.path}
             aria-current={isSelected ? 'true' : undefined}
           >
-            <FileCode2 size={13} aria-hidden="true" />
-            <span className="tree-name">{item.name}</span>
-            {item.hasParseError && (
-              <AlertCircle
-                size={12}
-                color="#F87171"
-                aria-label="Parse failure"
-                role="img"
-              />
-            )}
-            {item.inCycle && (
-              <RefreshCw
-                size={12}
-                color="#F59E0B"
-                aria-label="In circular dependency"
-                role="img"
-              />
-            )}
-            <span className="lang-tag">{formatLanguageShort(item.language)}</span>
+            <span className="tree-name mono">{item.name}</span>
+            <span className="tree-markers">
+              {item.hasParseError && (
+                <AlertCircle
+                  size={12}
+                  className="marker-danger"
+                  aria-label="Parse failure"
+                  role="img"
+                />
+              )}
+              {item.inCycle && (
+                <RefreshCw
+                  size={11}
+                  className="marker-copper"
+                  aria-label="In circular dependency"
+                  role="img"
+                />
+              )}
+            </span>
           </button>
         </li>
       );
@@ -134,15 +131,15 @@ export function FileExplorer({
   return (
     <aside className="panel panel--sidebar" aria-label="File explorer">
       <div className="panel-header">
-        <h2 className="panel-title">Files</h2>
-        <span className="pill">
-          {searchQuery.trim() ? `${matchedFileCount} / ${nodes.length}` : nodes.length}
+        <h2 className="panel-section-heading">MODULES</h2>
+        <span className="mono panel-count">
+          {searchQuery.trim() ? `${matchedFileCount}/${nodes.length}` : nodes.length}
         </span>
       </div>
 
       {nodes.length === 0 ? (
         <div className="panel-body">
-          <p className="muted">Load the 7-file demo or analyze a public GitHub repository to explore source files.</p>
+          <p className="muted">Load the 7-file sample or analyze a public GitHub repository to index modules.</p>
         </div>
       ) : (
         <>
@@ -154,13 +151,13 @@ export function FileExplorer({
                 className="search-input"
                 value={searchQuery}
                 onChange={(event) => onSearchChange(event.target.value)}
-                placeholder="Filter files by path..."
+                placeholder="Filter modules..."
                 aria-label="Filter files by path"
               />
             </div>
 
             {allFolderIds.length > 0 && (
-              <div style={{ display: 'flex', gap: '0.4rem' }}>
+              <div className="explorer-folder-actions">
                 <button
                   type="button"
                   className="btn btn--sm"
@@ -181,7 +178,7 @@ export function FileExplorer({
             )}
 
             {!selectedVisible && selectedFile && (
-              <div className="banner banner--warn" style={{ padding: '0.4rem 0.55rem', fontSize: '0.74rem' }}>
+              <div className="atlas-notice atlas-notice--warn" style={{ fontSize: '0.73rem' }}>
                 <div style={{ minWidth: 0 }}>
                   <div>Selected file hidden by filter:</div>
                   <div className="mono">{selectedFile}</div>
