@@ -1,0 +1,174 @@
+# RepoLens
+
+RepoLens is a full-stack TypeScript MERN repository intelligence and architecture visualization platform built around a practical engineering question:
+
+> **If I change this file, which other files should I check, and why?**
+
+Every dependency, circular dependency witness, and change-impact path in RepoLens is derived strictly from deterministic static TypeScript AST parsing (file path and 1-based import location), never from guesswork or runtime execution of analyzed code.
+
+---
+
+## Core Features
+
+1. **Public GitHub Analysis & Built-in Sample**: Submit `https://github.com/owner/repository` (or `owner/repository`) pinned to the default branch commit SHA, or launch the built-in 7-module demonstration (`repolens/sample-checkout`).
+2. **Searchable File Explorer**: Browse analyzed files in a deterministic POSIX hierarchy with live path filtering (preserving selection awareness), parse-error indicators, and circular-dependency badges.
+3. **Interactive Dependency Graph**: Explore importer-to-imported directed graphs laid out deterministically via Dagre + React Flow (`zoom`, `pan`, `fit/reset`, `All Files`, `1-Hop Neighborhood`, `Reverse Impact`, `Cycles`, density label hiding, overhead cycle return arcs, and an accessible dependency table toggle).
+4. **Reverse-BFS Change Impact**: Inspect direct (1-hop) and indirect (2+ hops) importers with shortest explanation paths and line/column evidence, excluding the selected file itself.
+5. **Circular Dependency Inspector**: Detect real closed directed cycle paths via Tarjan's SCC algorithm + canonical bounded DFS, highlighted in amber.
+6. **Diagnostics Workspace**: Separates unresolved imports, ambiguous casing matches, shadowed resolution candidates, dynamic/CommonJS forms, parse failures, and root-escape/alias warnings from ordinary external packages.
+7. **Session-Scoped Report History**: Persist, reopen, delete, and reanalyze repository reports in MongoDB scoped to an `HttpOnly`, `SameSite=Lax` anonymous browser session cookie (capped at 20 reports per session with 7-day TTL), while keeping the built-in sample functional even when MongoDB is disconnected.
+
+---
+
+## Screenshots
+
+### Repository Overview (7-File Sample)
+![RepoLens Repository Overview](docs/screenshots/overview.png)
+
+### Interactive Dependency Graph (`pricing.ts` Selected & Cycle Highlighted)
+![RepoLens Dependency Graph](docs/screenshots/dependency-graph.png)
+
+### Change Impact Analysis (`pricing.ts` -> 3 Direct, 2 Indirect, Shortest Paths)
+![RepoLens Change Impact Analysis](docs/screenshots/change-impact.png)
+
+### Circular Dependency Witness (`pricing.ts <-> tax.ts`)
+![RepoLens Circular Dependencies](docs/screenshots/circular-dependencies.png)
+
+### Live GitHub Repository Analysis (`Areeb8792/Alg-eCom` Partial Subset)
+![RepoLens Live GitHub Analysis](docs/screenshots/github-analysis.png)
+
+---
+
+## Technology Stack & Architecture
+
+- **Frontend**: React 19, TypeScript, Vite, `@xyflow/react`, `@dagrejs/dagre`, `lucide-react`
+- **Backend**: Node.js 24 LTS, Express 5, Zod 4, Helmet, Mongoose 9
+- **Database**: MongoDB 7 (rootless Podman or Docker Compose)
+- **Analysis Engine**: Pure in-memory TypeScript 5.8 compiler API (`analysis/`) decoupled from HTTP, MongoDB, GitHub, and React
+- **Shared Contracts**: Canonical serializable TypeScript interfaces in [shared/types.ts](shared/types.ts)
+
+### Data Flow
+
+```text
+React UI (client/)
+   │  same-origin fetch + repolens_sid cookie + AbortController
+   ▼
+Express API (server/src/)
+   ├─ POST /api/reports ──► GitHub REST Client (api.github.com, pinned commit SHA)
+   │                             │
+   │                             ▼
+   │                        Static Engine (analysis/: TS AST -> Resolver -> Tarjan SCC)
+   │                             │
+   │                             ▼
+   │                        MongoDB 7 (reports collection, SHA-256 sessionHash, 7d TTL)
+   └─ GET /api/reports/:id/impact?file=... ──► computeReverseImpact() (Reverse BFS)
+```
+
+---
+
+## AST Analysis, Resolution & Graph Algorithms
+
+- **Iterative AST Parsing ([analysis/parser.ts](analysis/parser.ts))**: Uses `ts.createSourceFile` (plus an isolated in-memory `CompilerHost` for `.js`/`.jsx` syntactic checks) walked with an explicit stack + child reversal (`pre-order`) to avoid call-stack overflow on deep expressions, validates nested import/export declaration placement, and suppresses outgoing edges from syntactically broken files while preserving valid incoming references.
+- **Deterministic Module Resolution ([analysis/resolver.ts](analysis/resolver.ts), [analysis/paths.ts](analysis/paths.ts))**: Blocks `/` paths, Windows drive prefixes, and `..` root escapes; probes exact match -> ESM `.js`/`.jsx`/`.mjs`/`.cjs` fallback to TypeScript -> extensionless `.ts`/`.tsx`/`.js`/`.jsx` -> directory `/index.*`; uses an exact `Set` and lowercase `Map` for shadowed candidate warnings vs. case-insensitive ambiguity.
+- **Graph Algorithms ([analysis/graph.ts](analysis/graph.ts))**:
+
+| Stage | Algorithm / Structure | Complexity / Bounds |
+|---|---|---|
+| AST parsing | Explicit-stack pre-order AST walk | `O(S)` in source characters (`maxFiles = 2,000`, `maxFileBytes = 1 MiB`) |
+| Edge consolidation | Sorted `Map` keyed by `from\0to` | `O(R log R)` (`maxEdges = 20,000`) |
+| Strongly connected components | Iterative Tarjan SCC | `O(V + E)` |
+| Cycle witnesses | Canonical-start bounded elementary DFS | Bounded by `maxCycles = 100`, `maxCycleLength = 20`, `maxCycleSteps = 10,000` |
+| Change impact | Reverse-adjacency BFS + shortest import paths | `O(V + E log V + P)` (`maxImpactVisited = 5,000`, `maxImpactDepth = 100`) |
+
+---
+
+## REST API Endpoints
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/health` | Process liveness check (`200`) |
+| `GET` | `/api/ready` | MongoDB readiness check (`200` connected / `503` disconnected) |
+| `POST` | `/api/reports` | Analyze built-in sample or public GitHub repo (`201` saved / `200` transient fallback) |
+| `GET` | `/api/reports?page=1&limit=10` | Paginated lightweight summaries owned by caller's session |
+| `GET` | `/api/reports/:id` | Full saved report detail (enforces session ownership and expiry) |
+| `GET` | `/api/reports/:id/impact?file=...` | Compute reverse impact from stored report (or `sample` / `sample-transient`) |
+| `DELETE` | `/api/reports/:id` | Delete a session-owned report (`204`) |
+| `POST` | `/api/reports/:id/reanalyze` | Re-fetch latest default-branch commit for a GitHub report (preserves old snapshot) |
+
+See [docs/API.md](docs/API.md) and [docs/openapi.json](docs/openapi.json) for full schemas and error codes.
+
+---
+
+## Installation & Execution
+
+### Local Node.js Development & Production
+Prerequisites: Node.js `>=24 <25` (verified on `v24.24.0`), npm (`11.21.3`), and optional MongoDB 7 (e.g., rootless Podman `repolens-mongo` on `127.0.0.1:27017`).
+
+```bash
+npm ci
+cp .env.example .env   # optional; set MONGODB_URI=mongodb://127.0.0.1:27017/repolens
+podman start repolens-mongo
+
+# Development (Express API watch + Vite dev proxy on :5173)
+npm run dev
+
+# Production build & same-origin server on :3001
+npm run typecheck
+npm run build
+npm start
+```
+
+### Docker / Container Execution
+Includes a multi-stage, non-root [Dockerfile](Dockerfile), [.dockerignore](.dockerignore), and [docker-compose.yml](docker-compose.yml) with persistent MongoDB storage and container health checks:
+
+```bash
+docker compose up --build
+# Application listening at http://127.0.0.1:3001
+```
+
+### Environment Variables ([.env.example](.env.example))
+- `HOST` (default `127.0.0.1`; containers set `0.0.0.0`), `PORT` (default `3001`), `NODE_ENV` (`development` | `production` | `test`)
+- `MONGODB_URI` (local connection string; leave empty to run sample mode without MongoDB)
+- `GITHUB_TOKEN` (optional server-side token for higher public GitHub rate limits; never sent to client or logs)
+- `GITHUB_MAX_FILES` (`30`), `GITHUB_MAX_FILE_BYTES` (`131072`), `GITHUB_MAX_TOTAL_BYTES` (`1048576`), `GITHUB_CONCURRENCY` (`3`), `GITHUB_TIMEOUT_MS` (`25000`)
+- `MAX_REPORTS_PER_SESSION` (`20`), `REPORT_TTL_DAYS` (`7`), `SESSION_COOKIE_NAME` (`repolens_sid`)
+
+---
+
+## Automated Testing & CI
+
+```bash
+npm run typecheck                       # TypeScript checks (server, analysis, shared, React client, tests)
+REQUIRE_MONGO_TESTS=1 npm test          # Full 70-test suite across 9 suites (requires reachable MongoDB)
+npm run test:client                     # Frontend utility & JSDOM React workspace component tests
+npm audit --omit=dev --audit-level=high # Production dependency vulnerability audit
+```
+
+CI runs on pushes and pull requests via [.github/workflows/ci.yml](.github/workflows/ci.yml) with a live `mongo:7` service container and strict `REQUIRE_MONGO_TESTS=1`.
+
+---
+
+## Security & Known Limitations
+
+- **Security design**: Analyzed repository code is never executed or installed; outbound requests target only `https://api.github.com` with `redirect: 'manual'` and atomic response/byte-budget caps; private repositories are rejected; session cookies (`repolens_sid`) use `HttpOnly`/`SameSite=Lax`, SHA-256 server-side hashing, and same-origin CSRF guards; dual IP + session rate limiting prevents cookie-less limit bypasses; `mongoose@9.13.6` keeps `npm audit` at `0` vulnerabilities.
+- **Known limitations**: Path-only module resolution does not read `tsconfig.json` `paths` or `package.json` `main`/`exports`/`imports`; dynamic `import(...)`, `require(...)`, `import = require(...)`, and `export =` are reported in diagnostics rather than statically resolved; anonymous GitHub analysis caps at `30` source files per snapshot (`60` GitHub requests/hr per IP without `GITHUB_TOKEN`) and clearly marks partial coverage.
+
+---
+
+## AI-Assisted Development (Frigga CodeZero)
+
+RepoLens documents genuine investigations conducted in the Frigga CodeZero (`frigga.code0`) VS Code extension in [docs/CODE0_ACTIVITIES.md](docs/CODE0_ACTIVITIES.md), verifying every suggestion independently against the codebase and tests:
+- **Completed & verified**: AST stack traversal and invalid nested export handling (Activity 1); module resolution precedence, root-escape guards, and identification of the documented `package.json` `main` scope limit (Activity 2); reverse BFS queue trace, cycle termination, self-exclusion, and shortest-path tie-breaking on the 7-file `pricing.ts` demo (Activity 3).
+- **Pending candidate sessions**: Optional follow-up CodeZero prompts prepared in [docs/CODE0_ACTIVITIES.md](docs/CODE0_ACTIVITIES.md) covering missing engine edge cases, `POST /api/reports`, frontend stale-request cancellation, and Phase 5 security hardening.
+
+---
+
+## Documentation Index
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — module boundaries, backend & frontend architecture, CI, and containers
+- [docs/ANALYSIS_ENGINE.md](docs/ANALYSIS_ENGINE.md) — AST parser, resolution, cycles, impact BFS, and complexity
+- [docs/API.md](docs/API.md) & [docs/openapi.json](docs/openapi.json) — REST contracts and OpenAPI 3.0.3 schema
+- [docs/DATABASE.md](docs/DATABASE.md) — Mongoose `Report` schema, indexes, TTL, and session isolation
+- [docs/TECHNICAL_BACKLOG.md](docs/TECHNICAL_BACKLOG.md) — prioritized findings, resolved advisories, and remaining scope
+- [docs/PROGRESS.md](docs/PROGRESS.md) — milestone history and latest verification snapshot
+- [docs/CODE0_ACTIVITIES.md](docs/CODE0_ACTIVITIES.md) — genuine Frigga CodeZero activity log
