@@ -16,7 +16,7 @@ Every dependency, circular dependency witness, and change-impact path in RepoLen
 4. **Reverse-BFS Change Impact**: Inspect direct (1-hop) and indirect (2+ hops) importers in the hairline-divided `Impact Inspector` and collapsible shortest-path evidence drawer, excluding the selected file itself.
 5. **Circular Dependency Inspector**: Detect real closed directed cycle paths via Tarjan's SCC algorithm + canonical bounded DFS, highlighted in copper-orange.
 6. **Diagnostics Workspace**: Separates unresolved imports, ambiguous casing matches, shadowed resolution candidates, dynamic/CommonJS forms, parse failures, and root-escape/alias warnings from ordinary external packages in a clean technical inspection table.
-7. **Guest and GitHub history** — Explore public repositories immediately. Optional GitHub sign-in makes saved reports available across browsers. Guest reports stay separate. Both histories default to 20 reports and seven days of retention.
+7. **Guest and GitHub Account History**: Explore public repositories immediately as a guest (browser-scoped `repolens_sid`, 7-day default TTL) or sign in optionally with GitHub OAuth (30-day default TTL synced by immutable GitHub user ID across browsers). Guest and account report histories remain strictly isolated and neither deletes nor auto-merges the other (default cap: 20 reports per scope).
 
 ---
 
@@ -103,6 +103,10 @@ Express API (server/src/)
 | `GET` | `/api/reports/:id/impact?file=...` | Compute reverse impact from stored report (or `sample` / `sample-transient`) |
 | `DELETE` | `/api/reports/:id` | Delete a session-owned report (`204`) |
 | `POST` | `/api/reports/:id/reanalyze` | Re-fetch latest default-branch commit for a GitHub report (preserves old snapshot) |
+| `GET` | `/api/auth/me` | Return GitHub sign-in status, optional profile metadata, saved count, and retention rules |
+| `GET` | `/api/auth/github` | Initiate Authorization Code + PKCE (`S256`) GitHub redirect with browser binding |
+| `GET` | `/api/auth/github/callback` | Exchange OAuth grant server-side, upsert `User`, issue `repolens_acct`, redirect to app |
+| `POST` | `/api/auth/logout` | Revoke active browser's account session (`Origin` + `X-RepoLens: logout`, `204`) |
 
 See [docs/API.md](docs/API.md) and [docs/openapi.json](docs/openapi.json) for full schemas and error codes.
 
@@ -151,7 +155,8 @@ docker compose up --build
 - `MONGODB_URI` (local connection string; leave empty to run sample mode without MongoDB)
 - `GITHUB_TOKEN` (optional server-side token for higher public GitHub rate limits; never sent to client or logs)
 - `GITHUB_MAX_FILES` (`30`), `GITHUB_MAX_FILE_BYTES` (`131072`), `GITHUB_MAX_TOTAL_BYTES` (`1048576`), `GITHUB_CONCURRENCY` (`3`), `GITHUB_TIMEOUT_MS` (`25000`)
-- `MAX_REPORTS_PER_SESSION` (`20`), `REPORT_TTL_DAYS` (`7`), `SESSION_COOKIE_NAME` (`repolens_sid`)
+- `MAX_REPORTS_PER_SESSION` (`20`), `REPORT_TTL_DAYS` (`7`), `ACCOUNT_REPORT_TTL_DAYS` (`30`), `OAUTH_SESSION_TTL_DAYS` (`7`), `SESSION_COOKIE_NAME` (`repolens_sid`), `TRUST_PROXY` (`false`)
+- Optional OAuth (`APP_ORIGIN`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`): leave empty to run strictly in guest mode
 
 ---
 
@@ -179,7 +184,7 @@ CI runs on pushes and pull requests via [.github/workflows/ci.yml](.github/workf
 
 RepoLens documents genuine investigations conducted in the Frigga CodeZero (`frigga.code0`) VS Code extension in [docs/CODE0_ACTIVITIES.md](docs/CODE0_ACTIVITIES.md), verifying every suggestion independently against the codebase and tests:
 - **Completed & verified**: AST stack traversal and invalid nested export handling (Activity 1); module resolution precedence, root-escape guards, and identification of the documented `package.json` `main` scope limit (Activity 2); reverse BFS queue trace, cycle termination, self-exclusion, and shortest-path tie-breaking on the 7-file `pricing.ts` demo (Activity 3).
-- **Pending candidate sessions**: Optional follow-up CodeZero prompts prepared in [docs/CODE0_ACTIVITIES.md](docs/CODE0_ACTIVITIES.md) covering missing engine edge cases, `POST /api/reports`, frontend stale-request cancellation, and Phase 5 security hardening.
+- Full prompts and independent codebase/test verification are recorded in [docs/CODE0_ACTIVITIES.md](docs/CODE0_ACTIVITIES.md).
 
 ---
 

@@ -33,15 +33,20 @@
   - **Design & Typography**: Implemented the warm architectural-paper palette (`#F1F0E8`, Prussian blue `#243D4C`, steel blue `#577B8D`, copper cycle accent `#B46B37`), full-viewport 3-column workbench with Prussian-blue bottom `StatusBar`, and bundled local `@fontsource/ibm-plex-sans` + `@fontsource/jetbrains-mono` font weights with strict `'self'` CSP preserved.
   - **Radial Impact Atlas & Graph Polish**: Added deterministic concentric `buildImpactAtlasGraph()` layout in `client/src/utils/graphTransform.ts`, border-clipped `AtlasEdge` vectors + bidirectional copper cycle arcs, `<ViewportPortal>` ring annotations (`1 HOP`, `2 HOPS`, ...), simultaneous cycle + direct-importer indicators on `tax.ts`, isolated-modules bay, and `getViewportForBounds` deterministic resize auto-fitting across `1920x1080`, `1366x768`, `1024x768`, and `390x844` mobile.
   - **Redesigned Workspace Views & Browser Verification**: Unified `Overview`, `Topology`, `Impact`, `Cycles`, `Diagnostics`, `History`, `FileExplorer`, and hairline `SelectedFileInspector`; verified `72/72` tests across `9` suites (`0` skipped), `0` npm audit vulnerabilities, and `0` console/CSP/overflow errors in live Chromium captures (`docs/screenshots/*.png`).
+- **Phase 7 (GitHub OAuth Integration, Production Hardening & Account UX — Branch `feat/github-guest-access`)**: Completed and verified:
+  - **Authentication Hardening & Persistence**: Hardened Authorization Code + PKCE (`S256`) + browser-bound single-use grants, added persistent `UserModel` (`githubId` unique index, `login`, nullable `name`, validated `avatarUrl`, `lastLoginAt`, zero stored OAuth tokens), enforced account ownership on `github:<id>` without migrating/clobbering guest reports, and separated account retention (`30` days default) from guest retention (`7` days default).
+  - **Middleware, CSP & Security**: Executed `auth.identity` before guest session minting, added `/api/auth` rate limiting and trusted-origin support on `csrfGuard`, allowed `https://avatars.githubusercontent.com` in Helmet CSP `imgSrc`, added configurable `TRUST_PROXY`, and handled MongoDB outages (`503 ACCOUNT_UNAVAILABLE`, `401 SESSION_EXPIRED`, offline sign-out exit).
+  - **Paper Atlas Account UI**: Replaced bare auth toggle with centralized `useRepoLensWorkspace` auth synchronization (`?auth=` URL callback scrubbing, `BroadcastChannel` + `localStorage` cross-tab sync, abort-safe identity resets, `AccountControl` popover showing saved report counts and retention policy, avatar fallback, and recovery notices).
+  - **Expanded Verification**: Expanded test suite to `78/78` passing tests across `11` suites (`0` skipped under strict MongoDB).
 
 ## Verification Snapshot
 - **Node.js / npm**: `v24.24.0` / `11.21.3`
 - **MongoDB (`repolens-mongo`)**: Running via rootless Podman (`127.0.0.1:27017`)
 - **Typecheck**: `npm run typecheck` (`server`, `tests`, `client`, `client-tests`) — passed
-- **Tests**: `REQUIRE_MONGO_TESTS=1 npm test` — `72/72` passed (`9` suites, `0` failed, `0` skipped)
+- **Tests**: `REQUIRE_MONGO_TESTS=1 npm test` — `78/78` passed (`11` suites, `0` failed, `0` skipped)
 - **Production build**: `npm run build` — passed (`dist/server/` + `dist/client/`)
 - **Security audit**: `npm audit --omit=dev --audit-level=high` & `npm audit` — `0` vulnerabilities
 
-## Remaining Candidate Actions
-- **Branch Merge & Push**: Review `feat/architecture-atlas-ui` changes and authorize merge/push to `main` on `https://github.com/Areeb8792/FriggaProject.git`.
-- **Code0 Assessment**: Optional follow-up CodeZero sessions remain queued in `docs/CODE0_ACTIVITIES.md` (Activities 4–7).
+## Remaining Notes
+- **PR #1 (`feat/github-guest-access`)**: Ready for review and approval before merging into `main`.
+- **Live GitHub OAuth Browser Test**: Requires local or deployment GitHub OAuth App credentials (`APP_ORIGIN`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`) supplied by the operator.

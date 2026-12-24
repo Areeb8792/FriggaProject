@@ -187,20 +187,21 @@ Reanalyze a saved `github` report against the latest commit on its default branc
 | `400` | `INVALID_REPORT_ID` / `INVALID_FILE_PATH` | Invalid ObjectId or escaping/empty file path |
 | `400` | `EMPTY_REPOSITORY` / `NO_SUPPORTED_FILES` | No commits or no `.js/.jsx/.ts/.tsx` files |
 | `400` | `CANNOT_REANALYZE_SAMPLE` | Reanalyze attempted on built-in sample report |
+| `401` | `SESSION_EXPIRED` | Account session cookie is invalid, revoked, or expired |
 | `403` | `FORBIDDEN_ORIGIN` | Cross-site `Origin` or `Sec-Fetch-Site: cross-site` |
 | `403` | `PRIVATE_REPOSITORY` / `GITHUB_FORBIDDEN` | Private repository or denied upstream access |
 | `404` | `REPOSITORY_NOT_FOUND` / `REPORT_NOT_FOUND` / `FILE_NOT_FOUND` | Missing/inaccessible resource |
 | `413` | `FILE_SIZE_LIMIT_EXCEEDED` / `PAYLOAD_BUDGET_EXCEEDED` / `REPORT_TOO_LARGE` / `UPSTREAM_RESPONSE_TOO_LARGE` | Safety size limits exceeded |
 | `429` | `RATE_LIMIT_EXCEEDED` / `GITHUB_RATE_LIMIT` | Local session limiter or GitHub rate limit |
 | `502` | `UPSTREAM_GITHUB_ERROR` / `UPSTREAM_REDIRECT_BLOCKED` | Upstream GitHub failure or blocked redirect |
-| `503` | `DATABASE_UNAVAILABLE` | MongoDB connection unavailable for saved history |
+| `503` | `DATABASE_UNAVAILABLE` / `ACCOUNT_UNAVAILABLE` | MongoDB unavailable for report history or account verification |
 | `504` | `GITHUB_TIMEOUT` | GitHub retrieval exceeded configured timeout |
 
 ## GitHub sign-in
 
-- GET /api/auth/me returns { enabled, login } with a nullable GitHub handle. Guest-only installations expose only this auth endpoint.
-- GET /api/auth/github starts the browser redirect with random state, browser binding and S256 PKCE.
-- GET /api/auth/github/callback consumes the grant once and redirects to /?auth=success on success or /?auth=failed or /?auth=cancelled on failure. Exclude callback query strings from proxy and monitoring logs.
-- POST /api/auth/logout requires the configured Origin and X-RepoLens: logout. Returns 204 after revoking this browser's account session. Other devices stay signed in.
+- `GET /api/auth/me` (`Cache-Control: no-store`): returns `{ enabled, authenticated, status, login, user, savedReportCount, sessionExpiresAt, retention }` where `status` is `'disabled' | 'guest' | 'authenticated' | 'expired' | 'unavailable'` and `user` is `{ githubId, login, name, avatarUrl, profileUrl } | null`. Guest-only installations report `enabled: false, status: 'disabled'`.
+- `GET /api/auth/github`: rejects `Sec-Fetch-Site: cross-site`, persists a 10-minute browser-bound single-use grant (`repolens_flow` `HttpOnly` cookie + SHA-256 grant digest), and redirects to GitHub's Authorization Code + PKCE (`S256`) endpoint with minimal permissions (no private repo scope).
+- `GET /api/auth/github/callback`: consumes the browser-bound grant once, validates state/code or explicit `error=access_denied`, exchanges the code + PKCE `code_verifier` server-side, upserts the `User` record keyed by immutable numeric `githubId` (never storing the OAuth access token), creates an expiring `OAuthSession` (`repolens_acct` `HttpOnly`/`SameSite=Lax` cookie), and redirects (`303`) to `/?auth=success` (`cancelled`, `expired`, `failed`, or `unavailable` on failure). Exclude callback query strings from proxy and monitoring logs.
+- `POST /api/auth/logout`: enforces matching `Origin` + `X-RepoLens: logout`, revokes only the calling browser's `repolens_acct` session (`204 No Content`), and leaves guest cookies (`repolens_sid`) and other devices untouched. Also clears the browser cookie cleanly if MongoDB is unreachable so users can always exit to guest mode.
 
-All report routes enforce the active account owner when authenticated. Guests retain their separate browser history. A rejected account session can return 401 and an unreachable account store can return 503. Reload to refresh identity.
+All report routes resolve `auth.identity` before guest fallback, enforcing ownership by `accountOwner(githubId)` when authenticated (`ACCOUNT_REPORT_TTL_DAYS`, default `30` days) and browser `repolens_sid` hash for guests (`REPORT_TTL_DAYS`, default `7` days). Rejected/expired account cookies return `401 SESSION_EXPIRED`, and unreachable account session storage returns `503 ACCOUNT_UNAVAILABLE`.

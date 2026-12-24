@@ -268,40 +268,46 @@
     },
     "/auth/me": {
       "get": {
-        "summary": "Current account or guest",
+        "summary": "Inspect current GitHub account or guest session",
         "responses": {
           "200": {
-            "description": "Current account or guest"
+            "description": "Session state, optional user profile summary, saved report count, and guest/account retention policy"
           }
         }
       }
     },
     "/auth/github": {
       "get": {
-        "summary": "Redirect to GitHub",
+        "summary": "Start GitHub OAuth Authorization Code + PKCE S256 sign-in",
         "responses": {
           "302": {
-            "description": "Redirect to GitHub"
+            "description": "Redirect to GitHub OAuth authorize endpoint with state and S256 PKCE challenge"
+          },
+          "303": {
+            "description": "Redirect back to workspace when OAuth is disabled, cross-site, or storage is unavailable"
           }
         }
       }
     },
     "/auth/github/callback": {
       "get": {
-        "summary": "Complete sign-in",
+        "summary": "Validate single-use OAuth state, exchange PKCE verifier, and issue HttpOnly session",
         "responses": {
           "303": {
-            "description": "Complete sign-in"
+            "description": "Redirect to /?auth=success, cancelled, expired, failed, or unavailable"
           }
         }
       }
     },
     "/auth/logout": {
       "post": {
-        "summary": "Revoke current session",
+        "summary": "Revoke current browser account session while keeping guest history separate",
         "responses": {
           "204": {
-            "description": "Revoke current session"
+            "description": "Session cleared for current browser"
+          },
+          "403": {
+            "description": "Invalid Origin or missing X-RepoLens: logout header"
           }
         }
       }

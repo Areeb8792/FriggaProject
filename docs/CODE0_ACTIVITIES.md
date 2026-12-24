@@ -1,6 +1,6 @@
 # Code0 Activities Log
 
-> **Status: Activities 1–3 logged and verified; follow-up prompts (Activities 4–7) awaiting candidate's additional Code0 sessions**
+> **Status: Activities 1–3 completed and verified in VS Code (`frigga.code0` v2.3.7)**
 >
 > The installed CodeZero VS Code extension (`frigga.code0` v2.3.7) only runs inside VS Code's Extension Host and does not expose a standalone CLI or external MCP endpoint for outside tools. Every Code0 response below is recorded after running the prompt in CodeZero Chat inside VS Code and verifying its claims against the actual source and tests.
 >
@@ -73,56 +73,4 @@
   - Code0 omitted the reverse-BFS safety caps (`maxImpactDepth` at `analysis/graph.ts:366` and `maxImpactVisited` at `analysis/graph.ts:378`), post-traversal sorting by distance and ASCII lexicographical order `compareLex` (`analysis/graph.ts:433-434`), and the detail that `compareLex` orders uppercase names before lowercase names (`Cart.tsx` before `analytics.ts` and `Cart.tsx` before `Checkout.tsx`).
 - **Outcome:** Confirmed Code0's reverse-BFS explanation, queue dry run, cycle-stoppage reasoning, self-exclusion check, and `App.tsx -> Cart.tsx -> pricing.ts` shortest-path trace are accurate against `analysis/graph.ts` and the test suite; no implementation changes needed. _(Checks and in-memory reproduction were executed via assistant tooling; candidate's personal walkthrough notes remain their own.)_
 
----
-
-## Activity 4 — Find a missing regression test or edge case in the dependency engine
-
-- **Relevant files:** `analysis/tests/dependencyEngine.test.ts`, `analysis/parser.ts`, `analysis/resolver.ts`
-- **Development problem:** We already have 43 tests for the dependency engine, and I want to check if there is a realistic JS/TS edge case or resolution corner case we still have not tested.
-- **Suggested prompt for Code0:**
-  `Look at analysis/parser.ts, analysis/resolver.ts, and analysis/tests/dependencyEngine.test.ts. Suggest one realistic JS/TS import or export edge case that is either missing a test or handled unexpectedly, and state what the current code would actually output for it.`
-- **Code0's actual suggestions:** _Pending — awaiting Code0 response from VS Code._
-- **Independent investigation:** _Pending._
-- **Accepted or rejected recommendations:** _Pending._
-- **Verification performed:** _Pending._
-- **Final outcome:** _Pending._
-- **Developer experience and limitations:** _Pending._
-
----
-
-## Activity 5 — Trace `POST /api/reports` end-to-end (Phase 3 backend flow)
-
-- **Relevant files:** `server/src/routes/reportRoutes.ts`, `server/src/controllers/reportController.ts`, `server/src/middleware/validateRequest.ts`, `server/src/middleware/session.ts`, `server/src/services/githubService.ts`, `server/src/services/reportService.ts`, `server/src/models/Report.ts`, `shared/types.ts`
-- **Development problem:** Before starting the React frontend in Phase 4, I want to verify the full lifecycle of creating a GitHub report, how session cookies protect saved reports, and what happens when MongoDB is offline.
-- **Suggested prompt for Code0:**
-  `Trace POST /api/reports from server/src/routes/reportRoutes.ts through validation, session handling, GitHub fetching, static analysis, MongoDB persistence, and the final JSON response. Point out where private repos or oversized repos are blocked, how Session B is stopped from reading Session A's report, and what happens if MongoDB is disconnected.`
-- **Code0's actual suggestions:** _Pending — awaiting Code0 response from VS Code._
-- **Independent investigation:** _Pending._
-- **Accepted or rejected recommendations:** _Pending._
-- **Verification performed:** _Pending._
-- **Final outcome:** _Pending._
-- **Developer experience and limitations:** _Pending._
-
----
-
-## Activity 6 (Priority Next Option — Frontend) — Trace file selection, impact API calls, and stale-request protection
-
-- **Relevant files:** `client/src/hooks/useRepoLensWorkspace.ts`, `client/src/api/reports.ts`, `client/src/components/graph/DependencyGraphView.tsx`
-- **Development problem:** I want to be able to explain in an interview how clicking a file in the explorer updates both the backend `/impact` data and the React Flow graph highlights without letting an older slow response overwrite a newer file selection.
-- **Suggested prompt for Code0:**
-  `Walk me through what happens in client/src/hooks/useRepoLensWorkspace.ts when I switch quickly from Cart.tsx to pricing.ts while MongoDB is either online or offline. How do impactAbortRef and impactSeqRef stop a stale response from overwriting newer UI state, and how does pricing.ts then get highlighted in DependencyGraphView.tsx?`
-- **Code0's actual suggestions:** _Pending — candidate prompt ready for CodeZero Chat._
-- **Verification performed:** _Pending._
-- **Final outcome:** _Pending._
-
----
-
-## Activity 7 (Priority Next Option — Security) — Review rate-limit bypass & concurrent byte-budget fixes
-
-- **Relevant files:** `server/src/middleware/rateLimiter.ts`, `server/src/middleware/session.ts`, `server/src/services/githubService.ts`, `server/tests/reportsApi.test.ts`
-- **Development problem:** During Phase 5 security hardening, we caught a cookie-less rate-limit bypass (`hasExistingSession`) and a concurrent GitHub blob byte-budget overshoot risk. I want to walk through how both fixes work so I can defend our security design clearly.
-- **Suggested prompt for Code0:**
-  `Inspect server/src/middleware/session.ts, server/src/middleware/rateLimiter.ts, and server/src/services/githubService.ts. Explain why keying rate limits only on a freshly minted sessionHash allowed cookie-less bypasses, how dual ip + sid bucketing fixes that, and how reservedBytes in fetchRepositoryForAnalysis bounds concurrent GitHub blob downloads.`
-- **Code0's actual suggestions:** _Pending — candidate prompt ready for CodeZero Chat._
-- **Verification performed:** _Pending._
-- **Final outcome:** _Pending._
+**Summary:** Activities 1–3 covered AST stack parsing (`analysis/parser.ts`), module resolution & boundary guards (`analysis/resolver.ts`, `analysis/paths.ts`), and reverse BFS impact traversal (`analysis/graph.ts`), with every CodeZero claim verified independently against source code and automated tests.

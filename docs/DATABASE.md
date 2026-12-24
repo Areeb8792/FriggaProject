@@ -62,6 +62,10 @@ podman ps --filter name=repolens-mongo
 podman exec repolens-mongo mongosh --quiet --eval "db.runCommand({ ping: 1 })"
 ```
 
-## Account ownership
+## Account ownership & `User` / `OAuthSession` models
 
-With OAuth enabled, sessionHash on reports represents either the existing guest digest or SHA-256 of github: followed by the stable numeric ID. The colon cannot occur in guest tokens. OAuthSession holds hashed, random session IDs with a login, owner and seven-day expiry, or single-use ten-minute grants with a PKCE verifier. Expiry is enforced during lookup as well as through a MongoDB TTL index. No GitHub access tokens are persisted. Existing guest rows require no migration.
+With GitHub OAuth enabled, report `sessionHash` stores either the guest browser SHA-256 cookie digest (`REPORT_TTL_DAYS`, default `7` days) or `SHA-256("github:" + githubId)` keyed by immutable numeric GitHub user ID (`ACCOUNT_REPORT_TTL_DAYS`, default `30` days). Guest and authenticated histories never merge automatically.
+
+- **`users` collection ([server/src/models/User.ts](../server/src/models/User.ts))**: stores minimal public profile metadata (`githubId` with a unique index, `login`, nullable `name`, nullable HTTPS `avatarUrl`, `lastLoginAt`, `createdAt`, `updatedAt`). Repeated logins update the existing document so GitHub username changes preserve report ownership seamlessly.
+- **`oauthsessions` collection ([server/src/auth.ts](../server/src/auth.ts))**: stores SHA-256 hashed single-use 10-minute PKCE OAuth grants (`kind: 'grant'`) and opaque hashed `repolens_acct` session tokens (`kind: 'session'`, 7-day default expiry) with MongoDB TTL cleanup and runtime expiration checks.
+- **Zero token storage**: GitHub OAuth access tokens are used once during callback `GET /user` verification and immediately discarded; they are never stored in MongoDB or cookies.
