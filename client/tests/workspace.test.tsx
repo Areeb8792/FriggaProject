@@ -182,32 +182,46 @@ describe('RepoLens Workspace UI flows', () => {
     const demoBtn = await screen.findByRole('button', { name: /Open 7-File Sample Demo/i });
     fireEvent.click(demoBtn);
 
-    // File explorer renders all 7 sample files and selects pricing.ts by default.
+    // File explorer renders all 7 sample files and defaults to Impact Atlas on pricing.ts.
     const explorer = await screen.findByLabelText('File explorer');
     await waitFor(() => {
       assert.ok(within(explorer).getByText('pricing.ts'));
       assert.ok(within(explorer).getByText('help.ts'));
     });
 
-    // Switch to Change Impact tab and confirm 3 direct, 2 indirect, 5 total affected for pricing.ts.
-    fireEvent.click(screen.getByRole('button', { name: /Change Impact/i }));
+    // Confirm Impact view shows 3 direct, 2 indirect, 5 total affected, accessible list, and telemetry status bar.
+    fireEvent.click(screen.getByRole('button', { name: /^Impact$/i }));
     const main = screen.getByRole('main');
     await waitFor(() => {
       assert.ok(within(main).getByText('3 direct'));
       assert.ok(within(main).getByText('2 indirect'));
       assert.ok(within(main).getByText('5 total affected'));
+      assert.ok(screen.getByLabelText('Workspace telemetry bar'));
+    });
+
+    // Expand Paths & Evidence drawer and confirm indirect shortest-path targets appear.
+    fireEvent.click(within(main).getByRole('button', { name: /Show Paths & Evidence/i }));
+    await waitFor(() => {
       assert.ok(within(main).getByRole('button', { name: 'App.tsx' }));
       assert.ok(within(main).getByRole('button', { name: 'analytics.ts' }));
     });
 
+    // Switch layout mode from Impact Atlas to Topology and switch to Accessible List table, preserving pricing.ts selection.
+    fireEvent.click(within(main).getByRole('button', { name: /^Topology$/i }));
+    assert.ok(within(main).getByText(/Dependency topology/i));
+    fireEvent.click(within(main).getByRole('button', { name: /Accessible List/i }));
+    assert.ok(within(main).getByLabelText('Accessible dependency edge list'));
+
     // Selecting help.ts from explorer updates impact to 0 affected.
     fireEvent.click(within(explorer).getByRole('button', { name: /help\.ts/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Impact$/i }));
     await waitFor(() => {
       assert.ok(within(main).getByText('0 total affected'));
     });
 
-    // Switch to Circular Dependencies tab and inspect pricing.ts <-> tax.ts witness.
-    fireEvent.click(screen.getByRole('button', { name: /Circular Dependencies/i }));
+    // Switch to Cycles tab and inspect pricing.ts <-> tax.ts witness.
+    const workspaceNav = screen.getByLabelText('Workspace views');
+    fireEvent.click(within(workspaceNav).getByRole('button', { name: /^Cycles/i }));
     await waitFor(() => {
       assert.ok(within(main).getByText('Cycle #1'));
       assert.ok(within(main).getAllByText(/pricing\.ts/).length >= 1);
@@ -313,8 +327,8 @@ describe('RepoLens Workspace UI flows', () => {
       assert.ok(screen.getAllByText(/Partial coverage \(30 of 78 supported files analyzed\)/i).length >= 1);
     });
 
-    // Saved Reports tab allows reopening the saved report cleanly.
-    fireEvent.click(screen.getByRole('button', { name: /Saved Reports/i }));
+    // History tab allows reopening the saved report cleanly.
+    fireEvent.click(screen.getByRole('button', { name: /^History/i }));
     const openBtn = await screen.findByRole('button', { name: /^Open$/i });
     fireEvent.click(openBtn);
     await waitFor(() => {
@@ -423,7 +437,7 @@ describe('RepoLens Workspace UI flows', () => {
       }),
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Change Impact/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Impact$/i }));
     const main = screen.getByRole('main');
     await waitFor(() => {
       assert.ok(within(main).getByText('1 direct'));
@@ -542,8 +556,8 @@ describe('RepoLens Workspace UI flows', () => {
       assert.ok(within(explorer).getByText('pricing.ts'));
     });
 
-    // Open Saved Reports and delete the active report (clearing active transient state cleanly).
-    fireEvent.click(screen.getByRole('button', { name: /Saved Reports/i }));
+    // Open History and delete the active report (clearing active transient state cleanly).
+    fireEvent.click(screen.getByRole('button', { name: /^History/i }));
     const delBtn = await screen.findByRole('button', { name: /Delete report repolens\/sample-checkout/i });
     fireEvent.click(delBtn);
     await waitFor(() => {

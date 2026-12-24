@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Clock, ExternalLink, GitBranch, GitCommit } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ExternalLink } from 'lucide-react';
 import type { ReportDetail } from '../../../../shared/types';
 import {
   computeLanguageBreakdown,
@@ -27,65 +27,92 @@ export function OverviewView({
     analysis.rootEscapeImports.length;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-      <div className="summary-grid">
-        <div className="metric-card">
-          <div className="metric-label">Analyzed Files</div>
-          <div className="metric-value">{analysis.stats.fileCount}</div>
-          <div className="metric-sub">
-            of {coverage.supportedSourceFiles} supported source files
-          </div>
+    <div className="spec-sheet">
+      <div className="spec-sheet-header">
+        <div>
+          <span className="spec-eyebrow mono">ARCHITECTURAL SPECIFICATION SHEET</span>
+          <h2 className="atlas-page-title mono">{repository.fullName}</h2>
         </div>
-        <div className="metric-card">
-          <div className="metric-label">Dependency Edges</div>
-          <div className="metric-value">{analysis.stats.edgeCount}</div>
-          <div className="metric-sub">Static import &amp; re-export pairs</div>
-        </div>
-        <div className="metric-card">
-          <div className="metric-label">Circular Dependencies</div>
-          <div
-            className="metric-value"
-            style={{ color: analysis.stats.cycleCount > 0 ? 'var(--amber-text)' : 'var(--teal)' }}
-          >
-            {analysis.stats.cycleCount}
-          </div>
-          <div className="metric-sub">Verified contiguous cycle witnesses</div>
-        </div>
-        <div className="metric-card">
-          <div className="metric-label">Issues / External</div>
-          <div className="metric-value">
-            {issueTotal} / {analysis.stats.externalCount}
-          </div>
-          <div className="metric-sub">
-            {analysis.unresolvedImports.length} unresolved · {analysis.parseFailures.length} parse
-          </div>
+
+        <div className="spec-header-actions">
+          <button type="button" className="btn btn--primary" onClick={onOpenDependencies}>
+            Open Topology
+          </button>
+          <button type="button" className="btn" onClick={onOpenDiagnostics}>
+            Diagnostics ({issueTotal + analysis.unsupportedForms.length})
+          </button>
+          {report.source === 'github' && (
+            <a
+              className="btn"
+              href={repository.url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <ExternalLink size={12} aria-hidden="true" />
+              <span>GitHub</span>
+            </a>
+          )}
         </div>
       </div>
 
-      <div className="card-grid-2">
-        <section className="subcard" aria-labelledby="overview-repo-heading">
-          <h3 id="overview-repo-heading" className="subcard-title">
-            <span>Repository Metadata</span>
-            <span className={`pill ${report.source === 'github' ? 'pill--accent' : 'pill--ok'}`}>
-              {report.source === 'github' ? 'GitHub' : 'Built-in Demo'}
-            </span>
-          </h3>
+      {!coverage.complete && (
+        <div className="atlas-notice atlas-notice--warn">
+          <AlertTriangle size={14} aria-hidden="true" />
+          <div>
+            <div>
+              {coverage.partialReason ??
+                `Partial coverage (${coverage.analyzedFiles} of ${coverage.supportedSourceFiles} supported files analyzed).`}
+            </div>
+            <div style={{ fontSize: '0.75rem', marginTop: '0.15rem' }}>
+              Unresolved relative imports may reference files outside the analyzed subset.
+            </div>
+          </div>
+        </div>
+      )}
 
-          <dl className="dl-grid">
-            <dt>Repository</dt>
-            <dd className="mono">{repository.fullName}</dd>
-            <dt>Owner / Name</dt>
+      <div className="spec-summary-strip mono" aria-label="Snapshot index counters">
+        <div className="spec-summary-cell">
+          <span className="spec-cell-label">FILES ANALYZED</span>
+          <strong className="spec-cell-val">
+            {analysis.stats.fileCount} / {coverage.supportedSourceFiles}
+          </strong>
+        </div>
+        <div className="spec-summary-cell">
+          <span className="spec-cell-label">DEPENDENCY EDGES</span>
+          <strong className="spec-cell-val">{analysis.stats.edgeCount}</strong>
+        </div>
+        <div className="spec-summary-cell">
+          <span className="spec-cell-label">CYCLE WITNESSES</span>
+          <strong
+            className={`spec-cell-val ${analysis.stats.cycleCount > 0 ? 'meta-copper' : ''}`}
+          >
+            {analysis.stats.cycleCount}
+          </strong>
+        </div>
+        <div className="spec-summary-cell">
+          <span className="spec-cell-label">ISSUES / EXTERNAL</span>
+          <strong className="spec-cell-val">
+            {issueTotal} / {analysis.stats.externalCount}
+          </strong>
+        </div>
+      </div>
+
+      <div className="spec-columns">
+        <section className="spec-block" aria-labelledby="overview-repo-heading">
+          <h3 id="overview-repo-heading" className="atlas-subheading">
+            Repository Provenance
+          </h3>
+          <dl className="spec-dl">
+            <dt>Origin Source</dt>
+            <dd className="mono">{report.source === 'github' ? 'Public GitHub API' : 'Built-in 7-File Sample'}</dd>
+            <dt>Owner / Repository</dt>
             <dd className="mono">
               {repository.owner} / {repository.name}
             </dd>
             <dt>Default Branch</dt>
-            <dd className="mono">
-              <GitBranch size={12} style={{ marginRight: '0.25rem' }} aria-hidden="true" />
-              {repository.defaultBranch}
-            </dd>
-            <dt>Commit SHA</dt>
+            <dd className="mono">{repository.defaultBranch}</dd>
+            <dt>Pinned Commit SHA</dt>
             <dd className="mono" title={repository.commitSha}>
-              <GitCommit size={12} style={{ marginRight: '0.25rem' }} aria-hidden="true" />
               {formatShortSha(repository.commitSha)} ({repository.commitSha})
             </dd>
             {repository.primaryLanguage && (
@@ -94,9 +121,8 @@ export function OverviewView({
                 <dd>{repository.primaryLanguage}</dd>
               </>
             )}
-            <dt>Analyzed At</dt>
-            <dd>
-              <Clock size={12} style={{ marginRight: '0.25rem' }} aria-hidden="true" />
+            <dt>Analyzed Timestamp</dt>
+            <dd className="mono">
               {formatTimestamp(report.analyzedAt)} ({formatDuration(report.analysisDurationMs)})
             </dd>
             <dt>Persistence</dt>
@@ -106,71 +132,40 @@ export function OverviewView({
                 : 'Transient in-memory session result (not saved)'}
             </dd>
           </dl>
-
-          {report.source === 'github' && (
-            <div style={{ marginTop: '0.75rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-              <a
-                className="btn btn--sm"
-                href={repository.url}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <ExternalLink size={12} aria-hidden="true" />
-                <span>Open on GitHub</span>
-              </a>
-              <button type="button" className="btn btn--sm" onClick={onOpenDependencies}>
-                Explore Graph
-              </button>
-            </div>
-          )}
         </section>
 
-        <section className="subcard" aria-labelledby="overview-coverage-heading">
-          <h3 id="overview-coverage-heading" className="subcard-title">
-            <span>Analysis Coverage</span>
-            <span className={`pill ${coverage.complete ? 'pill--ok' : 'pill--warn'}`}>
+        <section className="spec-block" aria-labelledby="overview-coverage-heading">
+          <div className="section-header-inline">
+            <h3 id="overview-coverage-heading" className="atlas-subheading">
+              Coverage &amp; Ingestion Bounds
+            </h3>
+            <span className={`inline-status ${coverage.complete ? 'inline-status--ok' : 'inline-status--copper'}`}>
               {coverage.complete ? (
                 <>
-                  <CheckCircle2 size={11} aria-hidden="true" /> Complete
+                  <CheckCircle2 size={12} aria-hidden="true" /> Complete
                 </>
               ) : (
                 <>
-                  <AlertTriangle size={11} aria-hidden="true" /> Partial Subset
+                  <AlertTriangle size={12} aria-hidden="true" /> Partial Subset
                 </>
               )}
             </span>
-          </h3>
+          </div>
 
-          <p className="muted" style={{ marginTop: 0 }}>
-            <strong>{coverage.analyzedFiles}</strong> of{' '}
-            <strong>{coverage.supportedSourceFiles}</strong> supported source files analyzed
-            {coverage.skippedFiles > 0
-              ? ` (${coverage.skippedFiles} skipped within safety limits).`
-              : '.'}
-          </p>
-
-          {!coverage.complete && (
-            <div className="banner banner--warn" style={{ marginBottom: '0.65rem' }}>
-              <div>
-                <div>{coverage.partialReason ?? 'Repository exceeded configured ingestion limits.'}</div>
-                <div style={{ marginTop: '0.25rem', fontSize: '0.75rem' }}>
-                  Unresolved imports in this report may point to files outside the analyzed subset.
-                </div>
-              </div>
-            </div>
-          )}
-
-          <dl className="dl-grid">
+          <dl className="spec-dl">
+            <dt>Supported Files Analyzed</dt>
+            <dd className="mono">
+              {coverage.analyzedFiles} of {coverage.supportedSourceFiles} ({coverage.skippedFiles}{' '}
+              skipped)
+            </dd>
             <dt>Git Tree Entries</dt>
-            <dd>{coverage.totalTreeEntries}</dd>
-            <dt>Supported Files</dt>
-            <dd>{coverage.supportedSourceFiles}</dd>
+            <dd className="mono">{coverage.totalTreeEntries}</dd>
             <dt>Excluded Paths</dt>
-            <dd>{coverage.skippedByReason.excludedPath}</dd>
-            <dt>File Cap Skips</dt>
-            <dd>{coverage.skippedByReason.fileCountLimit}</dd>
-            <dt>Oversized / Budget</dt>
-            <dd>
+            <dd className="mono">{coverage.skippedByReason.excludedPath}</dd>
+            <dt>File Count Cap Skips</dt>
+            <dd className="mono">{coverage.skippedByReason.fileCountLimit}</dd>
+            <dt>Oversized / Byte Budget</dt>
+            <dd className="mono">
               {coverage.skippedByReason.oversizedFile + coverage.skippedByReason.totalBytesBudget}
             </dd>
             {coverage.limitReached.length > 0 && (
@@ -183,26 +178,17 @@ export function OverviewView({
         </section>
       </div>
 
-      <section className="subcard" aria-labelledby="overview-languages-heading">
-        <h3 id="overview-languages-heading" className="subcard-title">
-          <span>Analyzed File Language Distribution</span>
-          <button type="button" className="btn btn--sm" onClick={onOpenDiagnostics}>
-            View Diagnostics ({issueTotal + analysis.unsupportedForms.length})
-          </button>
+      <section className="spec-block" aria-labelledby="overview-languages-heading">
+        <h3 id="overview-languages-heading" className="atlas-subheading">
+          Analyzed Language Distribution
         </h3>
         {languages.length === 0 ? (
           <p className="muted">No source files in this report.</p>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+          <div className="lang-dist-list">
             {languages.map((item) => (
-              <div key={item.language}>
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    fontSize: '0.79rem',
-                  }}
-                >
+              <div key={item.language} className="lang-dist-row">
+                <div className="lang-dist-meta">
                   <span>{item.label}</span>
                   <span className="mono muted">
                     {item.count} files ({item.percentage}%)

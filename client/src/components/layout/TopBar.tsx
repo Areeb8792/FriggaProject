@@ -1,5 +1,5 @@
-import { GitBranch, Loader2, Play, RefreshCw, Sparkles, X } from 'lucide-react';
 import type { FormEvent } from 'react';
+import { GitBranch, Loader2, Play, RefreshCw, Sparkles, X } from 'lucide-react';
 import type { ServiceStatusSnapshot } from '../../api/status';
 
 interface TopBarProps {
@@ -38,27 +38,21 @@ export function TopBar({
 
   const apiOk = Boolean(statusSnapshot?.health && !statusSnapshot.error);
   const dbReady = statusSnapshot?.ready?.status === 'ready';
-  const dbLabel = !statusSnapshot
-    ? 'DB: checking'
-    : statusSnapshot.ready
-      ? `DB: ${statusSnapshot.ready.database.state}`
-      : 'DB: offline';
 
   return (
     <header className="topbar">
       <div className="brand">
         <span className="brand-mark" aria-hidden="true">
-          <GitBranch size={17} />
+          <GitBranch size={15} />
         </span>
-        <div>
+        <div className="brand-copy">
           <h1 className="brand-title">RepoLens</h1>
-          <p className="brand-subtitle">Static architecture &amp; change-impact workspace</p>
+          <span className="brand-subtitle">Repository intelligence</span>
         </div>
       </div>
 
       <form className="repo-form" onSubmit={handleSubmit} noValidate aria-label="Analyze repository">
         <div className="repo-input-wrap">
-          <GitBranch className="repo-input-icon" size={14} aria-hidden="true" />
           <input
             id="github-repo-input"
             type="text"
@@ -72,49 +66,55 @@ export function TopBar({
           />
         </div>
 
-        <button type="submit" className="btn btn--primary" disabled={isAnalyzing}>
-          {isAnalyzing ? <Loader2 size={14} className="spinner" aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
+        <button type="submit" className="btn btn--paper" disabled={isAnalyzing}>
+          {isAnalyzing ? (
+            <Loader2 size={13} className="spinner" aria-hidden="true" />
+          ) : (
+            <Play size={13} aria-hidden="true" />
+          )}
           <span>{isAnalyzing ? 'Analyzing…' : 'Analyze'}</span>
         </button>
 
         <button
           type="button"
-          className="btn btn--subtle"
+          className="btn btn--header-outline"
           onClick={onLoadDemo}
           disabled={isAnalyzing}
         >
-          <Sparkles size={14} aria-hidden="true" />
+          <Sparkles size={13} aria-hidden="true" />
           <span>Demo</span>
         </button>
 
         {isAnalyzing && (
           <button
             type="button"
-            className="btn btn--danger"
+            className="btn btn--header-danger"
             onClick={onCancelAnalysis}
             title={`Cancel ${analyzingLabel ?? 'analysis'}`}
           >
-            <X size={14} aria-hidden="true" />
+            <X size={13} aria-hidden="true" />
             <span>Cancel</span>
           </button>
         )}
       </form>
 
-      <div className="topbar-status" aria-live="polite">
-        <span className={`pill ${statusSnapshot ? (apiOk ? 'pill--ok' : 'pill--error') : ''}`}>
-          {!statusSnapshot ? 'API: checking' : apiOk ? 'API: online' : 'API: offline'}
+      <div className="topbar-controls">
+        <span
+          className={`header-indicator ${statusSnapshot ? (dbReady && apiOk ? 'header-indicator--ok' : 'header-indicator--warn') : ''}`}
+          title="Runtime health indicator"
+        >
+          <span className="indicator-dot" aria-hidden="true" />
+          <span>{!statusSnapshot ? 'Checking' : dbReady ? 'Live DB' : apiOk ? 'Offline DB' : 'Offline API'}</span>
         </span>
-        <span className={`pill ${statusSnapshot ? (dbReady ? 'pill--ok' : 'pill--warn') : ''}`}>
-          {dbLabel}
-        </span>
+
         <button
           type="button"
-          className="btn btn--sm"
+          className="btn btn--header-outline btn--sm"
           onClick={onRefreshStatus}
           disabled={isCheckingStatus}
           aria-label="Refresh runtime status"
         >
-          <RefreshCw size={13} className={isCheckingStatus ? 'spinner' : ''} aria-hidden="true" />
+          <RefreshCw size={12} className={isCheckingStatus ? 'spinner' : ''} aria-hidden="true" />
           <span>Status</span>
         </button>
       </div>

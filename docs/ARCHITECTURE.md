@@ -16,15 +16,15 @@ shared/types.ts          Shared serializable TypeScript contracts (API + analysi
 
 - [client/src/api/reports.ts](../client/src/api/reports.ts) & [client/src/api/status.ts](../client/src/api/status.ts): Centralized REST wrappers using `credentials: 'same-origin'`, structured `ApiClientError` handling, and `AbortSignal` support.
 - [client/src/hooks/useRepoLensWorkspace.ts](../client/src/hooks/useRepoLensWorkspace.ts): Coordinates active report state, selected file synchronization, request-sequence + `AbortController` guards against stale impact/analysis races, saved history, and offline sample fallback.
-- [client/src/utils/graphTransform.ts](../client/src/utils/graphTransform.ts): Pure Dagre (`LR`) deterministic layout, isolated-node shelf placement, subset filtering (`all`, `neighborhood`, `impact`, `cycles`), density-aware edge label hiding, and path/cycle highlighting.
+- [client/src/utils/graphTransform.ts](../client/src/utils/graphTransform.ts): Shared preparation layer powering both deterministic Dagre (`LR`) topology (`buildDependencyGraph`) and radial reverse-BFS Impact Atlas rings (`buildImpactAtlasGraph` with dynamic radii, barycenter angular ordering, zero-overlap circular spacing, and an isolated/unaffected bay), plus subset filtering (`all`, `neighborhood`, `impact`, `cycles`), density-aware edge label hiding, and combined cycle + direct-importer indicators.
 - [client/src/utils/fileTree.ts](../client/src/utils/fileTree.ts), [client/src/utils/repoValidation.ts](../client/src/utils/repoValidation.ts), [client/src/utils/formatting.ts](../client/src/utils/formatting.ts): Hierarchical full-path tree builder, lightweight client GitHub URL check, and formatting helpers.
 - [client/src/components/](../client/src/components):
-  - `layout/`: `TopBar`, `SubNav`, `SelectedFileInspector`
-  - `explorer/`: `FileExplorer` with path search, expand/collapse, parse-error and cycle indicators
-  - `graph/`: `DependencyGraphView` (`@xyflow/react` zoom/pan/fitView, custom `RepoFileNode`, `BackArcEdge` for cyclic return edges, filter/legend, accessible edge table toggle)
-  - `impact/`: `ImpactView` showing direct/indirect counts, shortest import-direction paths, line/column evidence, and graph path highlight triggers
-  - `diagnostics/`: `CyclesView` (amber cycle witnesses) and `DiagnosticsView` (searchable category tabs + documented analysis scope)
-  - `repository/` & `reports/`: `FirstRunHero`, `OverviewView` (real metadata, coverage breakdown, node language distribution), and `ReportsHistoryView` (open, delete, reanalyze, pagination)
+  - `layout/`: Prussian-blue `TopBar`, underlined `SubNav`, continuous hairline `SelectedFileInspector`, and bottom `StatusBar`
+  - `explorer/`: `MODULES` directory `FileExplorer` with Prussian-blue left-edge indicator, search, expand/collapse, parse-error and cycle markers
+  - `graph/`: `DependencyGraphView` (`@xyflow/react` zoom/pan/deterministic `getViewportForBounds` resize fitting, rectangular `RepoFileNode` cards, concentric `<ViewportPortal>` ring backdrop, card-border clipped `AtlasEdge`, topology `BackArcEdge`, hover/click edge callout, and accessible table toggle)
+  - `impact/`: `ImpactView` uniting the interactive radial `Impact Atlas` stage with a collapsible direct/indirect shortest-path & line/column evidence drawer
+  - `diagnostics/`: `CyclesView` (copper-orange cycle ledger) and `DiagnosticsView` (inspection table with category filters + documented analysis scope)
+  - `repository/` & `reports/`: `FirstRunHero`, `OverviewView` (architectural specification sheet), and `ReportsHistoryView` (session persistence ledger with open, delete, reanalyze, pagination)
 
 ## Implemented Backend Structure (`server/src/`)
 

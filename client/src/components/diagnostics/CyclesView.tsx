@@ -1,4 +1,4 @@
-import { ArrowRight, CheckCircle2, Network, RefreshCw } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Network } from 'lucide-react';
 import type { DirectedCycle } from '../../../../shared/types';
 
 interface CyclesViewProps {
@@ -16,14 +16,14 @@ export function CyclesView({
 }: CyclesViewProps) {
   if (cycles.length === 0) {
     return (
-      <div className="subcard">
-        <h3 className="subcard-title">
-          <span>Circular Dependencies</span>
-          <span className="pill pill--ok">
-            <CheckCircle2 size={12} aria-hidden="true" /> 0 detected
+      <div className="spec-sheet">
+        <div className="section-header-inline">
+          <h2 className="atlas-page-title">Circular Dependencies</h2>
+          <span className="inline-status inline-status--ok">
+            <CheckCircle2 size={13} aria-hidden="true" /> 0 detected
           </span>
-        </h3>
-        <p className="muted" style={{ marginBottom: 0 }}>
+        </div>
+        <p className="muted" style={{ margin: 0 }}>
           No circular dependency witnesses were found across the analyzed files in this report.
         </p>
       </div>
@@ -31,44 +31,35 @@ export function CyclesView({
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-      <div className="subcard">
-        <h3 className="subcard-title">
-          <span>Detected Circular Dependency Witnesses ({cycles.length})</span>
-          <span className="pill pill--warn">
-            <RefreshCw size={11} aria-hidden="true" /> Amber graph highlights
-          </span>
-        </h3>
-        <p className="muted" style={{ margin: 0 }}>
-          Every cycle below is a real closed directed path verified by Tarjan SCC + bounded DFS.
-          Select any witness to highlight its exact files and edges in amber inside the graph.
-        </p>
+    <div className="spec-sheet">
+      <div className="spec-sheet-header">
+        <div>
+          <span className="spec-eyebrow mono">STRONGLY CONNECTED COMPONENTS</span>
+          <h2 className="atlas-page-title">
+            Circular Dependency Witnesses ({cycles.length})
+          </h2>
+          <p className="muted" style={{ margin: '0.2rem 0 0' }}>
+            Ordered closed directed paths verified by Tarjan SCC and bounded DFS traversal.
+          </p>
+        </div>
       </div>
 
-      <ul className="list-clean">
+      <ul className="cycle-ledger">
         {cycles.map((cycle, index) => {
           const isSelected = selectedCycleIndex === index;
           return (
             <li
               key={`${cycle.nodes.join('->')}:${index}`}
-              className={`evidence-card ${isSelected ? 'evidence-card--cycle' : ''}`}
+              className={`cycle-entry ${isSelected ? 'cycle-entry--selected' : ''}`}
             >
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: '0.5rem',
-                  flexWrap: 'wrap',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                  <span className="pill pill--warn">Cycle #{index + 1}</span>
-                  <span className="pill">length {cycle.length}</span>
-                  {cycle.isSelfLoop && <span className="pill pill--warn">self-loop</span>}
+              <div className="cycle-entry-top">
+                <div className="cycle-entry-badges mono">
+                  <span className="cycle-tag">Cycle #{index + 1}</span>
+                  <span className="muted">length {cycle.length}</span>
+                  {cycle.isSelfLoop && <span className="cycle-tag">self-loop</span>}
                 </div>
 
-                <div style={{ display: 'flex', gap: '0.4rem' }}>
+                <div className="impact-item-actions">
                   <button
                     type="button"
                     className="btn btn--sm"
@@ -78,7 +69,7 @@ export function CyclesView({
                   </button>
                   <button
                     type="button"
-                    className="btn btn--sm btn--subtle"
+                    className="btn btn--sm btn--primary"
                     onClick={() => onHighlightCycleInGraph(index)}
                   >
                     <Network size={12} aria-hidden="true" />
@@ -87,26 +78,26 @@ export function CyclesView({
                 </div>
               </div>
 
-              <div className="path-chips" style={{ marginTop: '0.25rem' }}>
+              <div className="path-chips" style={{ marginTop: '0.45rem' }}>
                 {cycle.nodes.map((nodePath, stepIdx) => (
                   <span
                     key={`${nodePath}:${stepIdx}`}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: '0.28rem' }}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
                   >
-                    <span className="path-chip">{nodePath}</span>
+                    <span className="path-chip path-chip--copper">{nodePath}</span>
                     {stepIdx < cycle.nodes.length - 1 && (
-                      <ArrowRight size={12} color="#F59E0B" aria-hidden="true" />
+                      <ArrowRight size={12} className="marker-copper" aria-hidden="true" />
                     )}
                   </span>
                 ))}
               </div>
 
-              <ul className="list-clean" style={{ marginTop: '0.35rem' }}>
+              <ul className="list-tight" style={{ marginTop: '0.45rem' }}>
                 {cycle.steps.map((step, stepIdx) => (
                   <li
                     key={`${step.from}->${step.to}:${stepIdx}`}
                     className="muted"
-                    style={{ fontSize: '0.76rem' }}
+                    style={{ fontSize: '0.75rem' }}
                   >
                     <span className="mono">{step.from}</span> →{' '}
                     <span className="mono">{step.to}</span> via <code>{step.specifier}</code> at

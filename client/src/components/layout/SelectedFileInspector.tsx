@@ -1,7 +1,8 @@
-import { AlertTriangle, ArrowRight, FileCode2, RefreshCw, Zap } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Network, RefreshCw } from 'lucide-react';
 import { useMemo } from 'react';
 import type { ImpactResult, ReportDetail, StaticDependencyEdge } from '../../../../shared/types';
 import type { WorkspaceTab } from '../../hooks/useRepoLensWorkspace';
+import { formatLanguageShort } from '../../utils/formatting';
 import { edgeIdFor } from '../../utils/graphTransform';
 
 interface SelectedFileInspectorProps {
@@ -37,11 +38,6 @@ export function SelectedFileInspector({
     [report, selectedFile],
   );
 
-  const incomingEdges = useMemo(
-    () => report?.analysis.edges.filter((edge) => edge.to === selectedFile) ?? [],
-    [report, selectedFile],
-  );
-
   const fileCycles = useMemo(() => {
     if (!report || !selectedFile) return [];
     return report.analysis.cycles.filter((cycle) => cycle.nodes.includes(selectedFile));
@@ -53,10 +49,13 @@ export function SelectedFileInspector({
   }, [report, selectedEdgeId]);
 
   const fileIssues = useMemo(() => {
-    if (!report || !selectedFile) return { unresolved: 0, unsupported: 0, parseFailures: 0, external: 0 };
+    if (!report || !selectedFile) {
+      return { unresolved: 0, unsupported: 0, parseFailures: 0, external: 0 };
+    }
     const a = report.analysis;
     return {
-      unresolved: a.unresolvedImports.filter((i) => i.from === selectedFile).length +
+      unresolved:
+        a.unresolvedImports.filter((i) => i.from === selectedFile).length +
         a.ambiguousImports.filter((i) => i.from === selectedFile).length +
         a.aliasImports.filter((i) => i.from === selectedFile).length +
         a.rootEscapeImports.filter((i) => i.from === selectedFile).length,
@@ -66,182 +65,234 @@ export function SelectedFileInspector({
     };
   }, [report, selectedFile]);
 
+  const totalAffected = impact ? impact.directPaths.length + impact.indirectPaths.length : 0;
+  const formattedAffectedCount =
+    totalAffected < 10 ? `0${totalAffected}` : String(totalAffected);
+
   return (
     <aside className="panel panel--inspector" aria-label="Selected file inspector">
       <div className="panel-header">
-        <h2 className="panel-title">
-          <FileCode2 size={15} aria-hidden="true" />
-          <span>File Inspector</span>
-        </h2>
-        {fileNode && <span className="pill">{fileNode.language}</span>}
+        <h2 className="panel-section-heading">IMPACT INSPECTOR</h2>
+        {fileNode && <span className="mono panel-count">{formatLanguageShort(fileNode.language)}</span>}
       </div>
 
-      <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+      <div className="inspector-scroll">
         {!report || !selectedFile || !fileNode ? (
-          <p className="muted">
-            Select any analyzed file from the explorer or dependency graph to inspect its
-            imports, direct and indirect importers, and diagnostics.
-          </p>
+          <div className="inspector-section">
+            <p className="muted" style={{ margin: 0 }}>
+              Select any analyzed module from the file list or canvas to inspect reverse dependents,
+              shortest import paths, and evidence.
+            </p>
+          </div>
         ) : (
           <>
-            <div className="subcard">
-              <div className="mono" style={{ fontSize: '0.82rem', fontWeight: 700 }}>
+            <section className="inspector-section">
+              <div className="inspector-filename mono" title={fileNode.path}>
                 {fileNode.path}
               </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.5rem' }}>
-                <span className="pill">{incomingEdges.length} direct importers</span>
-                <span className="pill">{outgoingEdges.length} imports</span>
-                {fileCycles.length > 0 && (
-                  <span className="pill pill--warn">
-                    <RefreshCw size={11} aria-hidden="true" />
-                    {fileCycles.length} cycle{fileCycles.length > 1 ? 's' : ''}
+
+              {fileNode.hasParseError && (
+                <div className="inspector-alert inspector-alert--danger">
+                  <AlertTriangle size={12} aria-hidden="true" />
+                  <span>Parser syntax error — outgoing edges suppressed</span>
+                </div>
+              )}
+
+              {isLoadingImpact ? (
+                <div className="muted" style={{ marginTop: '0.55rem' }}>
+                  Computing reverse BFS impact…
+                </div>
+              ) : impactError ? (
+                <div className="inspector-alert inspector-alert--danger" style={{ marginTop: '0.55rem' }}>
+                  {impactError}
+                </div>
+              ) : (
+                <div className="inspector-hero-metric">
+                  <span className="inspector-metric-num mono">{formattedAffectedCount}</span>
+                  <div className="inspector-metric-copy">
+                    <span>affected {totalAffected === 1 ? 'file' : 'files'}</span>
+                    <span className="inspector-metric-note">
+                      Static evidence only; not a runtime guarantee
+                    </span>
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {selectedEdge && (
+              <section className="inspector-section">
+                <div className="inspector-section-header">
+                  <h3 className="inspector-heading">SELECTED CONNECTION</h3>
+                  <span className="mono muted" style={{ fontSize: '0.7rem' }}>
+                    {selectedEdge.typeOnly ? 'type-only' : selectedEdge.evidence}
                   </span>
-                )}
-                {fileNode.hasParseError && (
-                  <span className="pill pill--error">
-                    <AlertTriangle size={11} aria-hidden="true" />
-                    Parse error
+                </div>
+                <div className="mono inspector-edge-headline">
+                  {selectedEdge.from} imports {selectedEdge.to}
+                </div>
+                <ul className="list-tight" style={{ marginTop: '0.4rem' }}>
+                  {selectedEdge.sites.map((site, idx) => (
+                    <li key={`${site.line}:${site.column}:${idx}`} className="mono muted" style={{ fontSize: '0.74rem' }}>
+                      Line {site.line}:C{site.column} · {site.specifier}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            <section className="inspector-section">
+              <div className="inspector-section-header">
+                <h3 className="inspector-heading">DIRECT IMPORTERS</h3>
+                {impact && (
+                  <span className="mono muted" style={{ fontSize: '0.72rem' }}>
+                    {impact.direct.length}
                   </span>
                 )}
               </div>
-            </div>
+              {!impact || impact.direct.length === 0 ? (
+                <p className="muted" style={{ margin: 0 }}>
+                  None detected.
+                </p>
+              ) : (
+                <ul className="inspector-list">
+                  {impact.direct.map((item) => {
+                    const line = item.steps[0]?.line;
+                    return (
+                      <li key={item.path} className="inspector-list-item">
+                        <button
+                          type="button"
+                          className="inspector-row-btn"
+                          onClick={() => onSelectFile(item.path)}
+                          title={`Select ${item.path}`}
+                        >
+                          <span className="mono inspector-row-path">{item.path}</span>
+                          <span className="mono muted inspector-row-hop">
+                            {line ? `L${line} · ` : ''}1 hop
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          className="inspector-path-btn"
+                          onClick={() => onHighlightImpactPath(item.path)}
+                          title={`Highlight path from ${item.path}`}
+                          aria-label={`Highlight shortest path from ${item.path}`}
+                        >
+                          <Network size={11} aria-hidden="true" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
 
-            {selectedEdge && (
-              <div className="subcard" style={{ borderColor: 'var(--accent-border)' }}>
-                <h3 className="subcard-title">
-                  <span>Selected Edge</span>
-                  <span className="pill pill--accent">{selectedEdge.typeOnly ? 'type-only' : selectedEdge.evidence}</span>
-                </h3>
-                <div className="path-chips" style={{ marginBottom: '0.5rem' }}>
-                  <span className="path-chip">{selectedEdge.from}</span>
-                  <ArrowRight size={13} />
-                  <span className="path-chip">{selectedEdge.to}</span>
-                </div>
-                <ul className="list-clean">
-                  {selectedEdge.sites.map((site, idx) => (
-                    <li key={`${site.line}:${site.column}:${idx}`} className="evidence-card">
-                      <div className="mono" style={{ fontSize: '0.74rem' }}>
-                        L{site.line}:C{site.column} · {site.specifier}
+            <section className="inspector-section">
+              <div className="inspector-section-header">
+                <h3 className="inspector-heading">INDIRECT IMPORTERS</h3>
+                <button
+                  type="button"
+                  className="inline-link-btn"
+                  onClick={() => onOpenTab('impact')}
+                >
+                  Full Impact
+                </button>
+              </div>
+              {!impact || impact.indirect.length === 0 ? (
+                <p className="muted" style={{ margin: 0 }}>
+                  None detected.
+                </p>
+              ) : (
+                <ul className="inspector-list">
+                  {impact.indirect.map((item) => (
+                    <li key={item.path} className="inspector-list-item inspector-list-item--stack">
+                      <div className="inspector-row-line">
+                        <button
+                          type="button"
+                          className="inspector-row-btn"
+                          onClick={() => onSelectFile(item.path)}
+                          title={`Select ${item.path}`}
+                        >
+                          <span className="mono inspector-row-path">{item.path}</span>
+                          <span className="mono muted inspector-row-hop">
+                            {item.distance} {item.distance === 1 ? 'hop' : 'hops'}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          className="inspector-path-btn"
+                          onClick={() => onHighlightImpactPath(item.path)}
+                          title={`Highlight shortest path from ${item.path}`}
+                          aria-label={`Highlight shortest path from ${item.path}`}
+                        >
+                          <Network size={11} aria-hidden="true" />
+                        </button>
                       </div>
-                      <div className="muted" style={{ fontSize: '0.73rem' }}>
-                        {site.kind} {site.typeOnly ? '(type-only)' : '(runtime)'}
+                      <div className="mono inspector-chain">
+                        {item.pathInImportDirection.map((seg, i) => (
+                          <span key={`${seg}:${i}`} className="inspector-chain-seg">
+                            <span>{seg}</span>
+                            {i < item.pathInImportDirection.length - 1 && (
+                              <ArrowRight size={10} aria-hidden="true" />
+                            )}
+                          </span>
+                        ))}
                       </div>
                     </li>
                   ))}
                 </ul>
-              </div>
-            )}
+              )}
+            </section>
 
-            <div className="subcard">
-              <h3 className="subcard-title">
-                <span>Change Impact</span>
+            {fileCycles.length > 0 && (
+              <section className="inspector-section">
                 <button
                   type="button"
-                  className="btn btn--sm"
-                  onClick={() => onOpenTab('impact')}
+                  className="inspector-cycle-link"
+                  onClick={() => onOpenTab('cycles')}
                 >
-                  <Zap size={12} aria-hidden="true" />
-                  <span>Full Impact</span>
+                  <RefreshCw size={12} aria-hidden="true" />
+                  <span>
+                    {fileCycles.length} circular {fileCycles.length === 1 ? 'dependency' : 'dependencies'}
+                  </span>
                 </button>
-              </h3>
+              </section>
+            )}
 
-              {isLoadingImpact && <p className="muted">Computing reverse impact…</p>}
-              {impactError && <p className="muted" style={{ color: 'var(--danger)' }}>{impactError}</p>}
-              {!isLoadingImpact && !impactError && impact && (
-                <>
-                  <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginBottom: '0.55rem' }}>
-                    <span className="pill pill--ok">{impact.directPaths.length} direct</span>
-                    <span className="pill pill--accent">{impact.indirectPaths.length} indirect</span>
-                    <span className="pill">
-                      {impact.directPaths.length + impact.indirectPaths.length} total
-                    </span>
-                  </div>
-
-                  {impact.direct.length === 0 && impact.indirect.length === 0 ? (
-                    <p className="muted">No other analyzed files import {selectedFile}.</p>
-                  ) : (
-                    <ul className="list-clean">
-                      {[...impact.direct, ...impact.indirect].slice(0, 6).map((item) => (
-                        <li key={item.path}>
-                          <button
-                            type="button"
-                            className="evidence-card clickable-row"
-                            onClick={() => {
-                              onHighlightImpactPath(item.path);
-                              onOpenTab('dependencies');
-                            }}
-                          >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.4rem' }}>
-                              <span className="mono" style={{ fontSize: '0.75rem', fontWeight: 600 }}>
-                                {item.path}
-                              </span>
-                              <span className="pill">hop {item.distance}</span>
-                            </div>
-                            <span className="muted" style={{ fontSize: '0.72rem' }}>
-                              {item.pathInImportDirection.join(' → ')}
-                            </span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </>
-              )}
-            </div>
-
-            <div className="subcard">
-              <h3 className="subcard-title">
-                <span>Imports ({outgoingEdges.length})</span>
-              </h3>
+            <section className="inspector-section">
+              <div className="inspector-section-header">
+                <h3 className="inspector-heading">OUTBOUND IMPORTS ({outgoingEdges.length})</h3>
+                <button
+                  type="button"
+                  className="inline-link-btn"
+                  onClick={() => onOpenTab('diagnostics')}
+                >
+                  Diagnostics ({fileIssues.unresolved + fileIssues.unsupported + fileIssues.parseFailures})
+                </button>
+              </div>
               {outgoingEdges.length === 0 ? (
-                <p className="muted">No resolved internal imports from this file.</p>
+                <p className="muted" style={{ margin: 0 }}>
+                  No internal imports from this module.
+                </p>
               ) : (
-                <ul className="list-clean">
+                <ul className="inspector-list">
                   {outgoingEdges.map((edge) => (
-                    <li key={edge.to}>
+                    <li key={edge.to} className="inspector-list-item">
                       <button
                         type="button"
-                        className="evidence-card clickable-row"
+                        className="inspector-row-btn"
                         onClick={() => onSelectFile(edge.to)}
                       >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.4rem' }}>
-                          <span className="mono" style={{ fontSize: '0.75rem' }}>{edge.to}</span>
-                          <span className="lang-tag">
-                            L{edge.location.line}{edge.typeOnly ? ' · type' : ''}
-                          </span>
-                        </div>
-                        <span className="mono muted" style={{ fontSize: '0.72rem' }}>
-                          {edge.location.specifier}
+                        <span className="mono inspector-row-path">{edge.to}</span>
+                        <span className="mono muted inspector-row-hop">
+                          L{edge.location.line}
+                          {edge.typeOnly ? ' · type' : ''}
                         </span>
                       </button>
                     </li>
                   ))}
                 </ul>
               )}
-            </div>
-
-            <div className="subcard">
-              <h3 className="subcard-title">
-                <span>File Diagnostics</span>
-                <button
-                  type="button"
-                  className="btn btn--sm"
-                  onClick={() => onOpenTab('diagnostics')}
-                >
-                  Inspect
-                </button>
-              </h3>
-              <dl className="dl-grid">
-                <dt>External pkgs</dt>
-                <dd>{fileIssues.external}</dd>
-                <dt>Unresolved / issues</dt>
-                <dd>{fileIssues.unresolved}</dd>
-                <dt>Unsupported forms</dt>
-                <dd>{fileIssues.unsupported}</dd>
-                <dt>Parse failures</dt>
-                <dd>{fileIssues.parseFailures}</dd>
-              </dl>
-            </div>
+            </section>
           </>
         )}
       </div>
