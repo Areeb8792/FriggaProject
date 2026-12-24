@@ -121,7 +121,7 @@ The default installation works without GitHub credentials. Guests can run the de
 3. Choose **Sign in with GitHub**. No private repository permissions are requested. Signing in does not change GitHub ingestion quotas or grant private repository access. The optional server-side GITHUB_TOKEN remains separate.
 4. To verify, save a guest sample, sign in and save another report. Sign in with the same account in a second browser and check History. Sign out and confirm the first browser returns to its original guest history. Also test denial, expired sessions and another account before deployment.
 
-See [authentication design and endpoints](docs/API.md#github-sign-in). The existing screenshots show guest mode.
+See [authentication design and endpoints](docs/API.md#github-sign-in). The repository screenshots depict the workspace in guest mode (including **Sign in with GitHub** in [impact-atlas.png](docs/screenshots/impact-atlas.png)).
 
 ## Installation & Execution
 

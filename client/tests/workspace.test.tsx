@@ -666,10 +666,15 @@ describe('optional GitHub account control', () => {
 
     render(<App />);
 
-    // Query param is scrubbed and connected banner renders.
+    // Query param is scrubbed and connected banner renders WITHOUT triggering any URL validation error banner.
     await waitFor(() => {
       assert.equal(window.location.search, '');
       assert.ok(screen.getByText(/GitHub account connected/i));
+      assert.equal(screen.queryByRole('alert'), null);
+      assert.equal(
+        screen.getByLabelText('GitHub repository URL').getAttribute('aria-invalid'),
+        'false',
+      );
     });
 
     // Account trigger opens Paper Atlas menu displaying verified metadata.

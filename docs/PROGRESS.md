@@ -38,6 +38,10 @@
   - **Middleware, CSP & Security**: Executed `auth.identity` before guest session minting, added `/api/auth` rate limiting and trusted-origin support on `csrfGuard`, allowed `https://avatars.githubusercontent.com` in Helmet CSP `imgSrc`, added configurable `TRUST_PROXY`, and handled MongoDB outages (`503 ACCOUNT_UNAVAILABLE`, `401 SESSION_EXPIRED`, offline sign-out exit).
   - **Paper Atlas Account UI**: Replaced bare auth toggle with centralized `useRepoLensWorkspace` auth synchronization (`?auth=` URL callback scrubbing, `BroadcastChannel` + `localStorage` cross-tab sync, abort-safe identity resets, `AccountControl` popover showing saved report counts and retention policy, avatar fallback, and recovery notices).
   - **Expanded Verification**: Expanded test suite to `78/78` passing tests across `11` suites (`0` skipped under strict MongoDB).
+- **Phase 7B (Live GitHub OAuth & Recovery Verification — Branch `feat/github-guest-access`)**: Verified against `.env` on `http://localhost:5173` and live `repolens-mongo`:
+  - **Live Firefox OAuth & MongoDB Persistence**: Confirmed genuine `github.com` OAuth redirect/callback (`?auth=success`), `Areeb8792` identity, avatar, account popover (`0/20` isolated reports, `30d/7d` retention, session expiry), `users` document (`githubId_1` unique index, `lastLoginAt`, zero stored OAuth tokens), and `oauthsessions` TTL document (`expiresAt_1`, `ownerMatchesGithubId=true`).
+  - **Guest/Account Isolation & Outage Recovery**: Confirmed `24` guest reports (`ttlDays=7`) stayed completely isolated from `Areeb8792`'s `0` account reports; confirmed live `podman stop/start repolens-mongo` outage returned honest `503` (`/api/ready`, `ACCOUNT_UNAVAILABLE`) while preserving guest offline sample fallback (`200 saved=false`) and automatically reconnected back to `200 ready` + `201 saved=true` after MongoDB's heartbeat interval.
+  - **OAuth Error Recovery & Validation Regression**: Verified `?auth=cancelled` and `?auth=expired` URL scrubbing and recovery banners cleanly on `http://localhost:5173` (`390x844` mobile overflow `0`, zero validation banner auto-triggering), and added a regression assertion in `client/tests/workspace.test.tsx`.
 
 ## Verification Snapshot
 - **Node.js / npm**: `v24.24.0` / `11.21.3`
@@ -49,4 +53,4 @@
 
 ## Remaining Notes
 - **PR #1 (`feat/github-guest-access`)**: Ready for review and approval before merging into `main`.
-- **Live GitHub OAuth Browser Test**: Requires local or deployment GitHub OAuth App credentials (`APP_ORIGIN`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`) supplied by the operator.
+- **Additional Manual Browser Checks**: Multi-browser account persistence, manual `Sign out` + cross-tab sync, live `30`-day report creation while signed in, and live GitHub denial (`Cancel`) in a regular non-sandboxed browser remain optional candidate walkthroughs beyond the automated strict MongoDB suite and user's confirmed Firefox OAuth sign-in.
