@@ -1,3 +1,4 @@
+import { createAuth } from './auth.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import express, { type Express } from 'express';
@@ -87,10 +88,13 @@ export function createApp(options: CreateAppOptions = {}): Express {
     keyPrefix: 'analyze',
   });
 
+  const auth = createAuth();
+  app.use('/api/auth', csrfGuard, auth.router);
   app.use(
     '/api/reports',
     csrfGuard,
     sessionMiddleware,
+    auth.identity,
     createReportRouter({
       controller: reportController,
       analyzeRateLimiter,

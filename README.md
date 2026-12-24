@@ -16,7 +16,7 @@ Every dependency, circular dependency witness, and change-impact path in RepoLen
 4. **Reverse-BFS Change Impact**: Inspect direct (1-hop) and indirect (2+ hops) importers in the hairline-divided `Impact Inspector` and collapsible shortest-path evidence drawer, excluding the selected file itself.
 5. **Circular Dependency Inspector**: Detect real closed directed cycle paths via Tarjan's SCC algorithm + canonical bounded DFS, highlighted in copper-orange.
 6. **Diagnostics Workspace**: Separates unresolved imports, ambiguous casing matches, shadowed resolution candidates, dynamic/CommonJS forms, parse failures, and root-escape/alias warnings from ordinary external packages in a clean technical inspection table.
-7. **Session-Scoped Report History & Live Status Bar**: Persist, reopen, delete, and reanalyze repository reports in MongoDB scoped to an `HttpOnly`, `SameSite=Lax` anonymous browser session cookie (capped at 20 reports per session with 7-day TTL), accompanied by a persistent bottom telemetry bar displaying real-time parser, API, database, and coverage status.
+7. **Guest and GitHub history** — Explore public repositories immediately. Optional GitHub sign-in makes saved reports available across browsers. Guest reports stay separate. Both histories default to 20 reports and seven days of retention.
 
 ---
 
@@ -108,6 +108,17 @@ See [docs/API.md](docs/API.md) and [docs/openapi.json](docs/openapi.json) for fu
 
 ---
 
+## Optional GitHub sign-in
+
+The default installation works without GitHub credentials. Guests can run the demo, analyze public repositories and reopen saved reports in the same browser.
+
+1. [Register a dedicated OAuth App](https://github.com/settings/applications/new). For Vite use homepage `http://localhost:5173` and callback `http://localhost:5173/api/auth/github/callback`. For Compose use port 3001 for both. Use separate apps for local and public environments.
+2. Set `APP_ORIGIN` to the exact browser origin without a trailing slash. Set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` in the server environment or an untracked local .env. Never use VITE_ prefixes. Start MongoDB and restart the application. Use HTTPS for public instances and preserve the original Host header at your proxy.
+3. Choose **Sign in with GitHub**. No private repository permissions are requested. Signing in does not change GitHub ingestion quotas or grant private repository access. The optional server-side GITHUB_TOKEN remains separate.
+4. To verify, save a guest sample, sign in and save another report. Sign in with the same account in a second browser and check History. Sign out and confirm the first browser returns to its original guest history. Also test denial, expired sessions and another account before deployment.
+
+See [authentication design and endpoints](docs/API.md#github-sign-in). The existing screenshots show guest mode.
+
 ## Installation & Execution
 
 ### Local Node.js Development & Production
@@ -148,7 +159,7 @@ docker compose up --build
 
 ```bash
 npm run typecheck                       # TypeScript checks (server, analysis, shared, React client, tests)
-REQUIRE_MONGO_TESTS=1 npm test          # Full 72-test suite across 9 suites (requires reachable MongoDB)
+REQUIRE_MONGO_TESTS=1 npm test          # Full suite including OAuth integration tests (requires reachable MongoDB)
 npm run test:client                     # Frontend utility & JSDOM React workspace component tests
 npm audit --omit=dev --audit-level=high # Production dependency vulnerability audit
 ```
@@ -159,7 +170,7 @@ CI runs on pushes and pull requests via [.github/workflows/ci.yml](.github/workf
 
 ## Security & Known Limitations
 
-- **Security design**: Analyzed repository code is never executed or installed; outbound requests target only `https://api.github.com` with `redirect: 'manual'` and atomic response/byte-budget caps; private repositories are rejected; session cookies (`repolens_sid`) use `HttpOnly`/`SameSite=Lax`, SHA-256 server-side hashing, and same-origin CSRF guards; dual IP + session rate limiting prevents cookie-less limit bypasses; `mongoose@9.13.6` keeps `npm audit` at `0` vulnerabilities.
+- **Security design**: Analyzed repository code is never executed or installed; repository ingestion requests target only `https://api.github.com` with `redirect: 'manual'` and atomic response/byte-budget caps; private repositories are rejected; session cookies (`repolens_sid`) use `HttpOnly`/`SameSite=Lax`, SHA-256 server-side hashing, and same-origin CSRF guards; dual IP + session rate limiting prevents cookie-less limit bypasses; `mongoose@9.13.6` keeps `npm audit` at `0` vulnerabilities.
 - **Known limitations**: Path-only module resolution does not read `tsconfig.json` `paths` or `package.json` `main`/`exports`/`imports`; dynamic `import(...)`, `require(...)`, `import = require(...)`, and `export =` are reported in diagnostics rather than statically resolved; anonymous GitHub analysis caps at `30` source files per snapshot (`60` GitHub requests/hr per IP without `GITHUB_TOKEN`) and clearly marks partial coverage.
 
 ---

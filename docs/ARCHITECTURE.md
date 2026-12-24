@@ -51,3 +51,7 @@ shared/types.ts          Shared serializable TypeScript contracts (API + analysi
 ## Remaining Assessment Tasks
 
 - Candidate-authored Git commits & push to `https://github.com/Areeb8792/FriggaProject.git`, plus completing at least one more genuine CodeZero VS Code activity (`docs/CODE0_ACTIVITIES.md`).
+
+## Optional accounts
+
+Express handles GitHub OAuth redirects and exchanges codes server-side. The token is used only for GET /user and discarded. Account middleware resolves an opaque HttpOnly cookie to a MongoDB owner before calling existing report controllers. Guest cookies remain separate. See [API](API.md#github-sign-in) and [storage](DATABASE.md#account-ownership).

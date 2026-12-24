@@ -30,10 +30,10 @@ export function ReportsHistoryView({
     <div className="spec-sheet">
       <div className="spec-sheet-header">
         <div>
-          <span className="spec-eyebrow mono">SESSION PERSISTENCE LEDGER</span>
+          <span className="spec-eyebrow mono">REPORT HISTORY</span>
           <h2 className="atlas-page-title">Saved Session Reports</h2>
           <p className="muted" style={{ margin: '0.2rem 0 0' }}>
-            Isolated per anonymous browser <code>HttpOnly</code> session cookie (max 20 reports,
+            Guest and GitHub histories are separate (default limit: 20 reports,
             7-day retention). Reanalyzing a GitHub report preserves the previous snapshot.
           </p>
         </div>

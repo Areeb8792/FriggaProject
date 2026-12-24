@@ -1,3 +1,4 @@
+import { AccountControl } from './AccountControl';
 import type { FormEvent } from 'react';
 import { GitBranch, Loader2, Play, RefreshCw, Sparkles, X } from 'lucide-react';
 import type { ServiceStatusSnapshot } from '../../api/status';
@@ -99,6 +100,7 @@ export function TopBar({
       </form>
 
       <div className="topbar-controls">
+        <AccountControl />
         <span
           className={`header-indicator ${statusSnapshot ? (dbReady && apiOk ? 'header-indicator--ok' : 'header-indicator--warn') : ''}`}
           title="Runtime health indicator"

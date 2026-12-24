@@ -61,3 +61,7 @@ podman start repolens-mongo
 podman ps --filter name=repolens-mongo
 podman exec repolens-mongo mongosh --quiet --eval "db.runCommand({ ping: 1 })"
 ```
+
+## Account ownership
+
+With OAuth enabled, sessionHash on reports represents either the existing guest digest or SHA-256 of github: followed by the stable numeric ID. The colon cannot occur in guest tokens. OAuthSession holds hashed, random session IDs with a login, owner and seven-day expiry, or single-use ten-minute grants with a PKCE verifier. Expiry is enforced during lookup as well as through a MongoDB TTL index. No GitHub access tokens are persisted. Existing guest rows require no migration.
