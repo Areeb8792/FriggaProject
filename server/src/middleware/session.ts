@@ -38,13 +38,16 @@ export function parseCookieHeader(rawCookieHeader: string | undefined): Record<s
   return cookies;
 }
 
-function isAllowedDevOrigin(originHost: string, requestHost: string): boolean {
+export function isAllowedDevOrigin(originHost: string, requestHost: string): boolean {
   const extractHostname = (host: string): string => host.split(':')[0].toLowerCase();
   const localHosts = new Set(['localhost', '127.0.0.1']);
   return localHosts.has(extractHostname(originHost)) && localHosts.has(extractHostname(requestHost));
 }
 
-export function createSameOriginCsrfGuard(isProduction: boolean): RequestHandler {
+export function createSameOriginCsrfGuard(
+  isProduction: boolean,
+  trustedOrigin?: string,
+): RequestHandler {
   return (req, _res, next) => {
     if (!STATE_CHANGING_METHODS.has(req.method.toUpperCase())) {
       next();
@@ -69,10 +72,11 @@ export function createSameOriginCsrfGuard(isProduction: boolean): RequestHandler
       }
 
       const hostMatches = Boolean(requestHost && parsedOrigin.host.toLowerCase() === requestHost.toLowerCase());
+      const trustedOriginMatches = Boolean(trustedOrigin && parsedOrigin.origin === trustedOrigin);
       const devLocalAllowed =
         !isProduction && Boolean(requestHost && isAllowedDevOrigin(parsedOrigin.host, requestHost));
 
-      if (!hostMatches && !devLocalAllowed) {
+      if (!hostMatches && !trustedOriginMatches && !devLocalAllowed) {
         next(new HttpError(403, 'FORBIDDEN_ORIGIN', 'Origin does not match the RepoLens host.'));
         return;
       }
@@ -89,6 +93,11 @@ export function createSessionMiddleware(
   const maxAgeMs = sessionConfig.ttlDays * 24 * 60 * 60 * 1000;
 
   return (req, res, next) => {
+    if (res.locals.isAuthenticated === true && typeof res.locals.sessionHash === 'string') {
+      next();
+      return;
+    }
+
     const cookies = parseCookieHeader(req.headers.cookie);
     const existingToken = cookies[sessionConfig.cookieName];
 

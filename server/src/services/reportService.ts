@@ -229,8 +229,11 @@ export function createReportService(deps: ReportServiceDependencies) {
     }
   }
 
-  function buildExpiryDate(baseTime: Date): Date {
-    return new Date(baseTime.getTime() + deps.retentionConfig.reportTtlDays * 24 * 60 * 60 * 1000);
+  function buildExpiryDate(baseTime: Date, isAuthenticated = false): Date {
+    const ttlDays = isAuthenticated
+      ? deps.retentionConfig.accountReportTtlDays
+      : deps.retentionConfig.reportTtlDays;
+    return new Date(baseTime.getTime() + ttlDays * 24 * 60 * 60 * 1000);
   }
 
   async function persistOrReturnTransient(
@@ -300,9 +303,10 @@ export function createReportService(deps: ReportServiceDependencies) {
   async function createReport(
     sessionHash: string,
     input: { source: 'sample' } | { source: 'github'; repositoryUrl: string },
+    options: { isAuthenticated?: boolean } = {},
   ): Promise<{ detail: ReportDetail; saved: boolean; warnings: string[] }> {
     const analyzedAt = now();
-    const expiresAt = buildExpiryDate(analyzedAt);
+    const expiresAt = buildExpiryDate(analyzedAt, Boolean(options.isAuthenticated));
 
     if (input.source === 'sample') {
       const sample = runSampleAnalysis();
@@ -437,6 +441,7 @@ export function createReportService(deps: ReportServiceDependencies) {
   async function reanalyzeReport(
     sessionHash: string,
     reportId: string,
+    options: { isAuthenticated?: boolean } = {},
   ): Promise<{ detail: ReportDetail; saved: boolean; warnings: string[] }> {
     requireDatabaseReady();
     const existing = await deps.store.findReportById(reportId, sessionHash, now());
@@ -455,10 +460,14 @@ export function createReportService(deps: ReportServiceDependencies) {
       );
     }
 
-    return createReport(sessionHash, {
-      source: 'github',
-      repositoryUrl: existing.repository.url,
-    });
+    return createReport(
+      sessionHash,
+      {
+        source: 'github',
+        repositoryUrl: existing.repository.url,
+      },
+      options,
+    );
   }
 
   return {
